@@ -90,6 +90,20 @@ canvas{display:block;width:100%;height:160px;background:#0b1420;cursor:crosshair
 body.dragging-active{user-select:none;-webkit-user-select:none;cursor:grabbing}
 @media(max-width:850px){main{grid-template-columns:1fr}.right{position:static}.list{max-height:60vh}}
 @media(max-width:480px){main{padding:0 8px;margin:9px auto;gap:10px}header{padding:0 10px}.controls{gap:6px}.controls button{padding:8px}.wavebox{padding:10px}}
+
+/* Hộp thoại xác nhận tự vẽ trong trang */
+.cfm-backdrop{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:16px;background:rgba(3,8,14,.7);backdrop-filter:blur(2px);animation:cfmFade .14s ease-out}
+.cfm-backdrop[hidden]{display:none}
+.cfm-box{width:100%;max-width:420px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px 22px 18px;box-shadow:0 22px 70px rgba(0,0,0,.6);animation:cfmPop .16s ease-out}
+.cfm-box h3{margin:0 0 8px;font-size:17px;line-height:1.3}
+.cfm-box p{margin:0 0 18px;color:var(--muted);line-height:1.55;font-size:14px;white-space:pre-line}
+.cfm-actions{display:flex;gap:8px;justify-content:flex-end}
+.cfm-actions button{min-width:92px}
+.cfm-actions button:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.cfm-danger{background:#a8322b;border-color:#a8322b}.cfm-danger:hover{border-color:#e5534b;background:#b83a32}
+.cfm-ok{background:#176fbd;border-color:#176fbd}
+@keyframes cfmFade{from{opacity:0}to{opacity:1}}
+@keyframes cfmPop{from{opacity:0;transform:translateY(8px) scale(.97)}to{opacity:1;transform:none}}
 </style>
 </head>
 <body>
@@ -147,6 +161,13 @@ body.dragging-active{user-select:none;-webkit-user-select:none;cursor:grabbing}
  </aside>
 </main>
 <div class="yt-tip" id="ytTip" role="tooltip"></div>
+<div class="cfm-backdrop" id="cfm" hidden>
+ <div class="cfm-box" role="alertdialog" aria-modal="true" aria-labelledby="cfmTitle" aria-describedby="cfmMsg">
+  <h3 id="cfmTitle"></h3>
+  <p id="cfmMsg"></p>
+  <div class="cfm-actions"><button type="button" id="cfmCancel">Hủy</button><button type="button" id="cfmOk"></button></div>
+ </div>
+</div>
 <script>
 const $=id=>document.getElementById(id),v=$('video'),cv=$('wave'),cx=cv.getContext('2d'),ws=$('waveScroll'),waveStage=$('waveStage'),cueTrack=$('cueTrack'),list=$('list'),playerBox=$('playerBox'),subOverlay=$('subOverlay'),ytTip=$('ytTip');
 let duration=0,subs=[],selected=null,url=null,peaks=null,drag=false,zoom=1,uid=0,loopId=null,edgeDrag=null,drill=false,seekGesture=false,undoSnap=null,videoSig=null,saveTimer=0,storeOK=true,restorePos=0,pickedVideo=false,wasRestore=false;
@@ -437,11 +458,10 @@ function renderCueTrack(){
       select(s.id);
       revealRow(s.id);
       stopLoop();
-      const t=timeAtClientX(e.clientX);
-      seek(t);
+      seek(s.start);   // luôn tua về thời gian bắt đầu của phụ đề được bấm
       if(drill){
         if(wasPaused){loopId=s.id;markPlaying()}
-        else drillAt(t);
+        else startLoop(s);
       }
     });
 
@@ -901,9 +921,54 @@ $('addRow').onclick=()=>{
   list.scrollTop=list.scrollHeight;
   rowEls.get(s.id).querySelector('textarea').focus();
 };
-$('clear').onclick=()=>{
+/* ===== Hộp thoại xác nhận tự vẽ (thay cho window.confirm, không bị trình duyệt chặn) ===== */
+let cfmClose=null;
+function askConfirm({title,message,okText='Đồng ý',cancelText='Hủy',danger=false}){
+  if(cfmClose)cfmClose(false);               // đang mở hộp khác thì đóng lại
+  hideYtTip();
+  return new Promise(resolve=>{
+    const m=$('cfm'),okB=$('cfmOk'),noB=$('cfmCancel'),prev=document.activeElement;
+    $('cfmTitle').textContent=title;$('cfmMsg').textContent=message;
+    okB.textContent=okText;noB.textContent=cancelText;
+    okB.className=danger?'cfm-danger':'cfm-ok';
+    m.hidden=false;
+    noB.focus();                               // mặc định focus vào "Hủy" để tránh bấm Enter nhầm
+    function close(result){
+      if(cfmClose!==close)return;
+      cfmClose=null;
+      m.hidden=true;
+      document.removeEventListener('keydown',onKey,true);
+      m.removeEventListener('pointerdown',onBackdrop);
+      okB.removeEventListener('click',onOk);noB.removeEventListener('click',onNo);
+      if(prev&&prev.focus&&document.contains(prev))prev.focus();
+      resolve(result);
+    }
+    const onOk=()=>close(true),onNo=()=>close(false);
+    const onBackdrop=e=>{if(e.target===m)close(false)};
+    function onKey(e){
+      if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close(false)}
+      else if(e.key==='Tab'){                  // giữ focus trong hộp thoại
+        e.preventDefault();
+        const order=[noB,okB],i=order.indexOf(document.activeElement);
+        order[(i+(e.shiftKey?-1:1)+order.length)%order.length].focus();
+      }
+    }
+    cfmClose=close;
+    document.addEventListener('keydown',onKey,true);
+    m.addEventListener('pointerdown',onBackdrop);
+    okB.addEventListener('click',onOk);noB.addEventListener('click',onNo);
+  });
+}
+
+$('clear').onclick=async()=>{
   if(!subs.length)return;
-  if(!window.confirm('Bạn có chắc muốn xóa toàn bộ danh sách phụ đề hiện tại không? (Có thể bấm ↶ Hoàn tác sau khi xóa)'))return;
+  const n=subs.filter(x=>x.text.trim()||x.start!==null||x.end!==null).length;
+  const ok=await askConfirm({
+    title:'Xóa tất cả phụ đề?',
+    message:(n?'Toàn bộ '+n+' dòng phụ đề đang biên tập sẽ bị xóa':'Danh sách phụ đề sẽ bị xóa')+' và quay về 5 dòng trống.\nSau khi xóa, bạn vẫn có thể bấm “↶ Hoàn tác” để lấy lại.',
+    okText:'Xóa tất cả',cancelText:'Hủy',danger:true
+  });
+  if(!ok)return;
   snapshot();stopLoop();subs=blankSubs();selected=null;render();requestWaveDraw();
   setStatus('Đã xóa toàn bộ phụ đề (còn 5 dòng trống). Bấm ↶ Hoàn tác nếu xóa nhầm.');
 };
