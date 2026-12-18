@@ -41,7 +41,8 @@ Subtitle Studio hướng đến việc trở thành một công cụ biên tập
 
 ## 📂 Repository
 
-GitHub: [https://github.com/lhvan89/subtitle-studio](https://github.com/lhvan89/subtitle-studio)
+- **Source code:** [GitHub - Subtitle Studio](https://github.com/lhvan89/subtitle-studio)
+- **Live Demo:** [https://lhvan89.github.io/subtitle-studio/](https://lhvan89.github.io/subtitle-studio/)
 
 ---
 
