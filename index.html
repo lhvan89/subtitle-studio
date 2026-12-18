@@ -6,19 +6,28 @@
 <title>Subtitle Studio - Tạo phụ đề SRT</title>
 <style>
 :root{color-scheme:dark;--bg:#0c121b;--panel:#151e2b;--panel2:#1c2939;--line:#2b3a4e;--txt:#edf4fc;--muted:#91a2b8;--blue:#4ba3ff;--green:#35c98b;--orange:#ffb454;--red:#e5534b}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);font:14px/1.45 system-ui,-apple-system,Segoe UI,sans-serif}
-header{height:62px;padding:0 22px;background:#111a26;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:2}
+*{box-sizing:border-box}body{margin:0;height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden;background:var(--bg);color:var(--txt);font:14px/1.45 system-ui,-apple-system,Segoe UI,sans-serif}
+header{flex:none;height:62px;padding:0 22px;background:#111a26;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:2}
 .brand{font-weight:800;font-size:17px;letter-spacing:.4px}.brand span{color:var(--blue)}.muted{color:var(--muted)}
 button,.filebtn{background:var(--panel2);border:1px solid var(--line);border-radius:8px;color:var(--txt);padding:9px 12px;font:inherit;font-weight:650;cursor:pointer}
 button:hover,.filebtn:hover{border-color:#6485aa}button:disabled{opacity:.4;cursor:not-allowed}.primary{background:#176fbd;border-color:#176fbd}.green{background:#116c4c;border-color:#116c4c}.filebtn input{display:none}
-main{max-width:1320px;margin:18px auto;padding:0 16px;display:grid;grid-template-columns:minmax(0,1.55fr) minmax(310px,.85fr);gap:16px}
-.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}.head{padding:12px 15px;border-bottom:1px solid var(--line);font-weight:750;display:flex;justify-content:space-between;align-items:center}
-.player{position:relative;background:#05080d;aspect-ratio:16/9;display:grid;place-items:center;overflow:hidden}.player video{width:100%;height:100%;max-height:65vh}.placeholder{color:#8495aa;text-align:center}.placeholder b{display:block;font-size:38px;margin-bottom:8px}
+main{flex:1 1 auto;min-height:0;display:flex;margin:0;padding:0}
+.panel.left{flex:1 1 0;min-width:0;min-height:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain}
+.left::-webkit-scrollbar{width:8px}.left::-webkit-scrollbar-track{background:transparent}.left::-webkit-scrollbar-thumb{background:#2b3a4e;border-radius:4px}.left::-webkit-scrollbar-thumb:hover{background:#486284}
+.splitter{flex:none;position:relative;width:9px;margin:0 -1px;z-index:5;cursor:col-resize;touch-action:none;background:var(--line);outline:none;transition:background .12s}
+.splitter::after{content:"";position:absolute;left:50%;top:50%;width:3px;height:42px;transform:translate(-50%,-50%);border-radius:3px;background:#5a7191;opacity:.7}
+.splitter:hover,.splitter:focus-visible,.splitter.active{background:#1f6fb5}
+.splitter:hover::after,.splitter.active::after{background:#fff;opacity:.9}
+body.resizing{cursor:col-resize;user-select:none;-webkit-user-select:none}
+body.resizing video,body.resizing canvas{pointer-events:none}
+.right{flex:none;width:var(--rightW,420px);min-width:320px;display:flex;min-height:0}
+.panel{background:var(--panel);border:0;border-radius:0;overflow:hidden}.head{padding:12px 15px;border-bottom:1px solid var(--line);font-weight:750;display:flex;justify-content:space-between;align-items:center}
+.player{position:relative;background:#05080d;aspect-ratio:16/9;max-height:62vh;width:100%;display:grid;place-items:center;overflow:hidden}.player video{width:100%;height:100%;max-height:65vh}.placeholder{color:#8495aa;text-align:center}.placeholder b{display:block;font-size:38px;margin-bottom:8px}
 
 /* Lớp phủ phụ đề trên khung video */
-.sub-overlay{position:absolute;left:0;top:0;width:max-content;max-width:calc(100% - 16px);padding:7px 14px;border-radius:8px;background:rgba(5,9,15,.82);border:1px solid rgba(255,255,255,.16);color:#fff;font-size:clamp(14px,2.1vw,22px);font-weight:600;line-height:1.35;text-align:center;white-space:pre-line;overflow-wrap:break-word;text-shadow:0 2px 6px rgba(0,0,0,.85);cursor:grab;touch-action:none;user-select:none;z-index:3;box-shadow:0 6px 18px rgba(0,0,0,.45)}
+.sub-overlay{position:absolute;left:0;top:0;width:max-content;max-width:calc(100% - 16px);padding:7px 14px;border-radius:8px;background:rgba(5,9,15,.82);border:1px solid rgba(255,255,255,.16);color:#fff;font-size:clamp(14px,2.1vw,22px);font-weight:600;line-height:1.35;text-align:center;white-space:pre-line;overflow-wrap:break-word;text-shadow:0 2px 6px rgba(0,0,0,.85);cursor:ns-resize;touch-action:none;user-select:none;z-index:3;box-shadow:0 6px 18px rgba(0,0,0,.45)}
 .sub-overlay:hover{border-color:rgba(75,163,255,.75)}
-.sub-overlay.dragging{cursor:grabbing;border-color:var(--blue);background:rgba(17,40,66,.92)}
+.sub-overlay.dragging{cursor:ns-resize;border-color:var(--blue);background:rgba(17,40,66,.92)}
 
 .controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:11px 13px;border-bottom:1px solid var(--line)}
 .clock{font-variant-numeric:tabular-nums;font-weight:700;min-width:110px}input[type=range]{accent-color:var(--blue);flex:1;min-width:90px}
@@ -44,9 +53,9 @@ canvas{display:block;width:100%;height:160px;background:#0b1420;cursor:crosshair
 .status{padding:9px 14px;border-top:1px solid var(--line);font-size:11px;color:var(--muted)}
 
 /* ===== Cột phải: danh sách phụ đề ===== */
-.right{position:sticky;top:78px;align-self:start}
-.subpanel{display:flex;flex-direction:column}
-.list{overflow-y:auto;padding:8px 12px 2px;max-height:calc(100vh - 300px);min-height:260px;overscroll-behavior:contain}
+.subpanel{display:flex;flex-direction:column;width:100%;height:100%;min-height:0}
+.subpanel>.head,.subpanel>.addwrap,.subpanel>.tip,.subpanel>.actions{flex:none}
+.list{flex:1 1 auto;overflow-y:auto;padding:8px 12px 2px;min-height:120px;overscroll-behavior:contain}
 .list::-webkit-scrollbar{width:8px}.list::-webkit-scrollbar-track{background:transparent}.list::-webkit-scrollbar-thumb{background:#2b3a4e;border-radius:4px}.list::-webkit-scrollbar-thumb:hover{background:#486284}
 
 .row{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:6px;align-items:stretch;background:#101a27;border:1px solid var(--line);border-radius:9px;padding:6px;margin-bottom:6px;transition:border-color .12s,background .12s}
@@ -85,11 +94,11 @@ canvas{display:block;width:100%;height:160px;background:#0b1420;cursor:crosshair
 .addwrap{padding:6px 12px 8px}
 #addRow{width:100%;padding:10px;border-style:dashed;background:transparent;color:var(--blue)}
 #addRow:hover{background:#14283b}
-.tip{font-size:11px;color:var(--muted);padding:0 14px 10px}
+.tip{font-size:11px;color:var(--muted);padding:0 14px 10px;max-height:96px;overflow-y:auto}
 .actions{padding:11px 13px;border-top:1px solid var(--line);display:flex;gap:8px;flex-wrap:wrap}.actions button{flex:1;white-space:nowrap}
 body.dragging-active{user-select:none;-webkit-user-select:none;cursor:grabbing}
-@media(max-width:850px){main{grid-template-columns:1fr}.right{position:static}.list{max-height:60vh}}
-@media(max-width:480px){main{padding:0 8px;margin:9px auto;gap:10px}header{padding:0 10px}.controls{gap:6px}.controls button{padding:8px}.wavebox{padding:10px}}
+@media(max-width:850px){body{height:auto;overflow:auto;display:block}header{position:sticky;top:0;z-index:20}main{display:block}.panel.left{overflow:visible}.splitter{display:none}.right{width:auto;min-width:0;display:block}.subpanel{height:auto}.list{max-height:60vh}}
+@media(max-width:480px){header{padding:0 10px}.controls{gap:6px}.controls button{padding:8px}.wavebox{padding:10px}}
 
 /* Hộp thoại xác nhận tự vẽ trong trang */
 .cfm-backdrop{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:16px;background:rgba(3,8,14,.7);backdrop-filter:blur(2px);animation:cfmFade .14s ease-out}
@@ -110,18 +119,18 @@ body.dragging-active{user-select:none;-webkit-user-select:none;cursor:grabbing}
 <header>
  <div class="brand">SUBTITLE <span>STUDIO</span> <span class="muted" style="font-size:11px;font-weight:400">/ SRT thủ công</span></div>
  <div style="display:flex;gap:8px;align-items:center">
-  <label class="filebtn">＋ Mở video<input id="file" type="file" accept="video/*"></label>
+  <label class="filebtn" title="Mẹo: giữ Ctrl (hoặc Shift) và chọn thêm file .srt cùng tên với video để tự nạp phụ đề">＋ Mở video<input id="file" type="file" multiple accept="video/*,.mkv,.srt,.txt,text/plain,application/x-subrip"></label>
   <label class="filebtn" title="Nạp file phụ đề .srt có sẵn để biên tập tiếp">📂 Mở SRT<input id="srtFile" type="file" accept=".srt,.txt,text/plain,application/x-subrip"></label>
   <button class="primary" id="topExport" disabled>Xuất SRT</button>
  </div>
 </header>
 <main>
- <section class="panel">
+ <section class="panel left">
   <div class="head"><span>Trình phát video</span><span class="muted" id="filename" style="font-size:11px;font-weight:400">Chưa chọn video</span></div>
   <div class="player" id="playerBox">
-   <div class="placeholder" id="placeholder"><b>▶</b>Chọn video từ máy tính để bắt đầu</div>
+   <div class="placeholder" id="placeholder"><b>▶</b>Chọn video từ máy tính để bắt đầu<div style="font-size:12px;margin-top:8px;font-weight:400">Mẹo: chọn cùng lúc video + file .srt cùng tên để tự nạp phụ đề</div></div>
    <video id="video" controls playsinline style="display:none"></video>
-   <div class="sub-overlay" id="subOverlay" style="display:none" title="Kéo thả để đổi vị trí phụ đề trên khung video"></div>
+   <div class="sub-overlay" id="subOverlay" style="display:none" title="Kéo lên/xuống để đổi vị trí phụ đề (luôn căn giữa theo chiều ngang)"></div>
   </div>
   <div class="controls">
    <button id="minus" disabled>−1s</button><button id="play" class="primary" disabled>▶ Phát</button><button id="plus" disabled>+1s</button>
@@ -150,7 +159,8 @@ body.dragging-active{user-select:none;-webkit-user-select:none;cursor:grabbing}
   </div>
   <div class="status" id="status">Video được mở và xử lý ngay trên máy tính của bạn, không tải lên máy chủ.</div>
  </section>
- <aside class="right">
+ <div class="splitter" id="splitter" role="separator" aria-orientation="vertical" aria-label="Kéo để đổi kích thước giữa trình phát và danh sách phụ đề" tabindex="0" title="Kéo để đổi kích thước (nhấp đúp để về mặc định)"></div>
+ <aside class="right" id="rightPane">
   <section class="panel subpanel">
    <div class="head">Danh sách phụ đề <span style="display:flex;gap:10px;align-items:center"><span class="muted" id="saved" style="font-size:11px;font-weight:400"></span><span class="muted" id="count" style="font-size:12px;font-weight:400">0 mục</span><button id="undoBtn" class="smallbtn" type="button" disabled title="Hoàn tác thao tác xóa hoặc nạp SRT gần nhất">↶ Hoàn tác</button></span></div>
    <div class="list" id="list"></div>
@@ -230,15 +240,11 @@ function applyOverlayPos(){
   const box=playerBox.getBoundingClientRect();
   if(!box.width||!box.height)return;
   const ow=subOverlay.offsetWidth,oh=subOverlay.offsetHeight;
-  if(!overlayPos){
-    const defX=Math.max(8,(box.width-ow)/2);
-    const defY=Math.max(8,box.height*0.88-oh);
-    const c=clampOverlayXY(defX,defY,box.width,box.height,ow,oh);
-    subOverlay.style.transform='translate3d('+Math.round(c.x)+'px,'+Math.round(c.y)+'px,0)';
-    return;
-  }
-  const c=clampOverlayXY(overlayPos.leftRatio*box.width,overlayPos.topRatio*box.height,box.width,box.height,ow,oh);
-  subOverlay.style.transform='translate3d('+Math.round(c.x)+'px,'+Math.round(c.y)+'px,0)';
+  /* Luôn căn giữa theo chiều ngang; chỉ vị trí dọc là do người dùng kéo */
+  const x=(box.width-ow)/2;
+  const y=overlayPos&&typeof overlayPos.topRatio==='number'?overlayPos.topRatio*box.height:box.height*0.88-oh;
+  const c=clampOverlayXY(x,y,box.width,box.height,ow,oh);
+  subOverlay.style.transform='translate3d('+Math.round(x)+'px,'+Math.round(c.y)+'px,0)';
 }
 
 function updateOverlay(){
@@ -269,12 +275,12 @@ function updateOverlay(){
     if(!moving)return;
     const box=playerBox.getBoundingClientRect();
     const ow=subOverlay.offsetWidth,oh=subOverlay.offsetHeight;
-    const c=clampOverlayXY(origX+(e.clientX-startX),origY+(e.clientY-startY),box.width,box.height,ow,oh);
+    const c=clampOverlayXY(0,origY+(e.clientY-startY),box.width,box.height,ow,oh);
     overlayPos={
-      leftRatio:box.width>0?c.x/box.width:0.5,
+      leftRatio:0,
       topRatio:box.height>0?c.y/box.height:0.8
     };
-    subOverlay.style.transform='translate3d('+Math.round(c.x)+'px,'+Math.round(c.y)+'px,0)';
+    applyOverlayPos();
   });
   const finish=()=>{
     if(!moving)return;
@@ -356,13 +362,56 @@ function syncUiForTime(nowMs=performance.now()){
 }
 
 function seek(t){if(duration){v.currentTime=Math.max(0,Math.min(duration,t));syncUiForTime()}}
+/* ===== Tự nạp phụ đề cùng tên với video ===== */
+let srtNote='';
+const baseName=n=>n.replace(/\.[^./\\]+$/,'');
+const isSubFile=f=>/\.(srt|txt)$/i.test(f.name);
+const isVideoFile=f=>/^video\//.test(f.type)||/\.(mp4|m4v|mkv|webm|mov|avi|ts|3gp|flv|wmv|ogv)$/i.test(f.name);
+const hasSubContent=()=>subs.some(x=>x.text.trim()||x.start!==null||x.end!==null);
+function findSiblingSrt(videoName,files){
+  const b=baseName(videoName).toLowerCase();
+  const c=files.filter(f=>isSubFile(f)&&!isVideoFile(f));
+  return c.find(f=>baseName(f.name).toLowerCase()===b)
+      ||c.find(f=>f.name.toLowerCase().startsWith(b+'.'))   /* vd: video.vi.srt */
+      ||(c.length===1?c[0]:null);                            /* chỉ chọn đúng 1 file phụ đề kèm theo */
+}
+/* Khi trang chạy qua http(s) (máy chủ cục bộ/hosting), thử tải <tên video>.srt nằm cùng thư mục với trang */
+async function fetchSiblingSrt(videoName){
+  if(location.protocol!=='http:'&&location.protocol!=='https:')return null;
+  const nm=baseName(videoName)+'.srt';
+  try{
+    const r=await fetch(encodeURIComponent(nm),{cache:'no-store'});
+    if(!r.ok)return null;
+    return {name:nm,buf:await r.arrayBuffer()};
+  }catch(e){return null}
+}
+async function autoLoadSrt(f,files,sig,switched){
+  try{
+    let found=findSiblingSrt(f.name,files),buf=null,name='';
+    if(found){buf=await found.arrayBuffer();name=found.name}
+    else if(!hasSubContent()){
+      const r=await fetchSiblingSrt(f.name);
+      if(r){buf=r.buf;name=r.name}
+    }
+    if(!buf||!sameVideo(videoSig,sig))return;
+    const r=applySrtText(decodeText(buf),name,{snap:!switched});
+    if(r.ok){srtNote=r.msg;setStatus(r.msg+(duration?'':' Đang tải video...'))}
+  }catch(err){}
+}
 $('file').onchange=e=>{
-  let f=e.target.files[0];if(!f)return;
-  pickedVideo=true;restorePos=0;wasRestore=false;
+  const files=[...e.target.files];e.target.value='';
+  const f=files.find(isVideoFile);
+  if(!f){
+    const s=files.find(isSubFile);
+    if(s)openSrtFile(s);
+    else if(files.length)setStatus('Không thấy file video trong các file đã chọn.');
+    return;
+  }
+  pickedVideo=true;restorePos=0;wasRestore=false;srtNote='';
   const sig={name:f.name,size:f.size,lastModified:f.lastModified};
-  let note='';
+  let note='',switched=false;
   if(videoSig&&!sameVideo(videoSig,sig)){
-    snapshot();stopLoop();subs=blankSubs();selected=null;
+    snapshot();stopLoop();subs=blankSubs();selected=null;switched=true;
     note=' Đã xóa phụ đề của video trước (bấm ↶ Hoàn tác nếu mở nhầm).';
   }
   videoSig=sig;
@@ -370,8 +419,9 @@ $('file').onchange=e=>{
   render();requestWaveDraw();save(true);
   setStatus('Đang tải video...'+note);
   storeVideo(f,sig);
+  autoLoadSrt(f,files,sig,switched);
 };
-v.onloadedmetadata=()=>{duration=v.duration||0;lastWsW=ws.clientWidth||0;['minus','plus','play','seek'].forEach(id=>$(id).disabled=false);document.querySelectorAll('.pick').forEach(b=>b.disabled=false);setStatus('Video đã sẵn sàng · Thời lượng '+time(duration,false)+(wasRestore?' · đã khôi phục video và vị trí phát lần trước':''));
+v.onloadedmetadata=()=>{duration=v.duration||0;lastWsW=ws.clientWidth||0;['minus','plus','play','seek'].forEach(id=>$(id).disabled=false);document.querySelectorAll('.pick').forEach(b=>b.disabled=false);setStatus('Video đã sẵn sàng · Thời lượng '+time(duration,false)+(wasRestore?' · đã khôi phục video và vị trí phát lần trước':'')+(srtNote?' · '+srtNote:''));srtNote='';
   if(restorePos>0){seek(Math.min(restorePos,Math.max(0,duration-.1)));restorePos=0}
   wasRestore=false;setZoom(zoom);syncUiForTime();makeWave()};
 v.onseeked=()=>{requestWaveDraw();syncUiForTime()};
@@ -671,24 +721,30 @@ function parseSrt(txt){
   });
   return out;
 }
-$('srtFile').onchange=async e=>{
+function applySrtText(txt,name,opt={}){
+  const cues=parseSrt(txt);
+  if(!cues.length)return {ok:false,msg:'Không đọc được phụ đề nào trong file "'+name+'". Hãy kiểm tra lại định dạng .srt.'};
+  const canUndo=opt.snap!==false;
+  if(canUndo)snapshot();
+  stopLoop();
+  subs=cues.map(newSub);selected=subs[0].id;
+  render();requestWaveDraw();updateOverlay();save(true);
+  list.scrollTop=0;
+  const sorted=[...cues].sort((a,b)=>a.start-b.start);
+  let overlap=0,bad=cues.filter(c=>c.end<=c.start).length;
+  for(let i=1;i<sorted.length;i++)if(sorted[i].start<sorted[i-1].end-.0005)overlap++;
+  let msg='Đã nạp '+cues.length+' phụ đề từ "'+name+'".'+(canUndo?' Có thể bấm ↶ Hoàn tác để quay lại danh sách trước.':'');
+  if(overlap)msg+=' Lưu ý: có '+overlap+' chỗ chồng lấn thời gian cần chỉnh lại.';
+  if(bad)msg+=' '+bad+' dòng có thời gian kết thúc không lớn hơn bắt đầu.';
+  return {ok:true,msg};
+}
+async function openSrtFile(f){
+  try{setStatus(applySrtText(decodeText(await f.arrayBuffer()),f.name).msg)}
+  catch(err){setStatus('Không đọc được file: '+err.message)}
+}
+$('srtFile').onchange=e=>{
   const f=e.target.files[0];e.target.value='';
-  if(!f)return;
-  try{
-    const cues=parseSrt(decodeText(await f.arrayBuffer()));
-    if(!cues.length){setStatus('Không đọc được phụ đề nào trong file "'+f.name+'". Hãy kiểm tra lại định dạng .srt.');return}
-    snapshot();stopLoop();
-    subs=cues.map(newSub);selected=subs[0].id;
-    render();requestWaveDraw();updateOverlay();save(true);
-    list.scrollTop=0;
-    const sorted=[...cues].sort((a,b)=>a.start-b.start);
-    let overlap=0,bad=cues.filter(c=>c.end<=c.start).length;
-    for(let i=1;i<sorted.length;i++)if(sorted[i].start<sorted[i-1].end-.0005)overlap++;
-    let msg='Đã nạp '+cues.length+' phụ đề từ "'+f.name+'". Có thể bấm ↶ Hoàn tác để quay lại danh sách trước.';
-    if(overlap)msg+=' Lưu ý: có '+overlap+' chỗ chồng lấn thời gian cần chỉnh lại.';
-    if(bad)msg+=' '+bad+' dòng có thời gian kết thúc không lớn hơn bắt đầu.';
-    setStatus(msg);
-  }catch(err){setStatus('Không đọc được file: '+err.message)}
+  if(f)openSrtFile(f);
 };
 
 /* ===== Drill ===== */
@@ -1029,16 +1085,32 @@ function getSrtFileName(){
   const base=clean.replace(/\.[^./\\]+$/,'').trim()||clean;
   return base+'.srt';
 }
-function exportSrt(){
+async function exportSrt(){
   let ok=subs.filter(isValid);
   if(!ok.length)return;
   let skipped=subs.filter(s=>(s.text.trim()||s.start!==null||s.end!==null)&&!isValid(s)).length;
   let ordered=ok.every((s,i)=>i===0||s.start>=ok[i-1].start);
   let content=ok.map((s,i)=>(i+1)+'\r\n'+time(s.start).replace('.',',')+' --> '+time(s.end).replace('.',',')+'\r\n'+s.text.trim()+'\r\n').join('\r\n');
-  let blob=new Blob(['\uFEFF'+content],{type:'text/plain;charset=utf-8'}),a=document.createElement('a');
+  let blob=new Blob(['\uFEFF'+content],{type:'text/plain;charset=utf-8'});
   const outName=getSrtFileName();
-  a.href=URL.createObjectURL(blob);a.download=outName;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
-  let msg='Đã xuất '+ok.length+' phụ đề ('+outName+').';
+  let savedName=outName,viaPicker=false;
+  /* Hộp thoại "Lưu thành" để chọn thư mục + tên file (Chrome/Edge/Opera). Gọi ngay trong lúc bấm nút. */
+  if(window.showSaveFilePicker){
+    try{
+      const h=await window.showSaveFilePicker({suggestedName:outName,types:[{description:'Phụ đề SubRip (.srt)',accept:{'application/x-subrip':['.srt'],'text/plain':['.srt']}}]});
+      const w=await h.createWritable();await w.write(blob);await w.close();
+      savedName=h.name;viaPicker=true;
+    }catch(err){
+      if(err&&err.name==='AbortError'){setStatus('Đã hủy lưu.');return}
+      viaPicker=false; /* lỗi khác (vd bị chặn) → dùng cách tải xuống thường */
+    }
+  }
+  if(!viaPicker){
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(blob);a.download=outName;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+  }
+  let msg='Đã xuất '+ok.length+' phụ đề ('+savedName+').';
+  if(!viaPicker)msg+=' Trình duyệt này không hỗ trợ chọn nơi lưu từ trang web; file được tải xuống thư mục mặc định (bật "Hỏi nơi lưu từng file" trong cài đặt tải xuống của trình duyệt để được chọn).';
   if(skipped)msg+=' Bỏ qua '+skipped+' dòng chưa đủ nội dung hoặc thời gian hợp lệ.';
   if(!ordered)msg+=' Lưu ý: thứ tự chưa theo thời gian, hãy dùng nút “Sắp theo thời gian” nếu cần.';
   setStatus(msg);
@@ -1146,6 +1218,47 @@ render();requestWaveDraw();syncUiForTime();applyOverlayPos();
   }catch(e){
     if(videoSig)setStatus('Không đọc được video đã lưu. Hãy mở lại video "'+videoSig.name+'" bằng tay.');
   }
+})();
+
+/* ===== Kéo đường biên để đổi kích thước 2 phần ===== */
+(function initSplitter(){
+  const main=document.querySelector('main'),right=$('rightPane'),sp=$('splitter');
+  const KEY='subtitleStudio.layout',DEF=420,MIN_R=320,MIN_L=380;
+  let w=DEF;
+  const narrow=()=>window.matchMedia('(max-width:850px)').matches;
+  const clamp=x=>Math.max(MIN_R,Math.min(Math.max(MIN_R,main.clientWidth-MIN_L-sp.offsetWidth),x));
+  const notify=()=>window.dispatchEvent(new Event('resize'));
+  function apply(x,save){
+    w=clamp(x);right.style.setProperty('--rightW',w+'px');
+    if(save){try{localStorage.setItem(KEY,JSON.stringify({rightW:Math.round(w)}))}catch(e){}}
+  }
+  try{const j=JSON.parse(localStorage.getItem(KEY)||'null');if(j&&typeof j.rightW==='number')w=j.rightW}catch(e){}
+  apply(w,false);
+  let raf=0;const later=()=>{if(raf)return;raf=requestAnimationFrame(()=>{raf=0;notify()})};
+  let dragging=false;
+  sp.addEventListener('pointerdown',e=>{
+    if(narrow()||(e.pointerType==='mouse'&&e.button!==0))return;
+    e.preventDefault();dragging=true;
+    sp.setPointerCapture(e.pointerId);sp.classList.add('active');document.body.classList.add('resizing');
+  });
+  sp.addEventListener('pointermove',e=>{
+    if(!dragging)return;
+    const r=main.getBoundingClientRect();
+    apply(r.right-e.clientX-sp.offsetWidth/2,false);later();
+  });
+  const end=()=>{
+    if(!dragging)return;
+    dragging=false;sp.classList.remove('active');document.body.classList.remove('resizing');
+    apply(w,true);notify();
+  };
+  sp.addEventListener('pointerup',end);sp.addEventListener('pointercancel',end);
+  sp.addEventListener('dblclick',()=>{apply(DEF,true);notify()});
+  sp.addEventListener('keydown',e=>{
+    const step=e.shiftKey?80:20;
+    if(e.key==='ArrowLeft'){e.preventDefault();apply(w+step,true);notify()}
+    else if(e.key==='ArrowRight'){e.preventDefault();apply(w-step,true);notify()}
+  });
+  window.addEventListener('resize',()=>{if(!dragging&&!narrow())apply(w,false)});
 })();
 </script>
 </body>
