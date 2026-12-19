@@ -160,7 +160,7 @@ body.dragging-active{user-select:none;-webkit-user-select:none;cursor:grabbing}
      <canvas id="wave" width="1200" height="160"></canvas>
     </div>
    </div>
-   <div class="hint">Nhấp vào khối/text phụ đề để tua tới vị trí tương ứng dưới sóng âm. Nhấp hoặc kéo trên biểu đồ để tua (khi video đang tạm dừng sẽ giữ trạng thái tạm dừng). Với dòng đang chọn, kéo vạch xanh (bắt đầu) hoặc vạch cam (kết thúc) để chỉnh thời gian trực tiếp. Lăn chuột trên biểu đồ để phóng to sóng âm. Kéo khối phụ đề phía trên sóng âm sang trái/phải để dời thời gian (chỉ dời được khi còn chỗ trống). Chọn nhiều khối: Ctrl/Shift + nhấp, hoặc kéo khung chọn trên vùng trống của thanh phụ đề, hoặc Ctrl + A; sau đó kéo một khối bất kỳ để dời cả nhóm. Nhấn Esc để bỏ chọn.</div>
+   <div class="hint">Nhấp vào khối/text phụ đề để tua tới vị trí tương ứng dưới sóng âm. Nhấp hoặc kéo trên biểu đồ để tua (khi video đang tạm dừng sẽ giữ trạng thái tạm dừng). Với dòng đang chọn, kéo vạch xanh (bắt đầu) hoặc vạch cam (kết thúc) để chỉnh thời gian trực tiếp. Lăn chuột trên biểu đồ để phóng to sóng âm. Kéo khối phụ đề phía trên sóng âm sang trái/phải để dời thời gian (còn chỗ trống thì dời tự do; kéo đè quá nửa phụ đề kế bên thì hoán đổi vị trí và thời gian với nó, áp dụng cả khi chọn nhiều khối). Chọn nhiều khối: Ctrl/Shift + nhấp, hoặc kéo khung chọn trên vùng trống của thanh phụ đề, hoặc Ctrl + A; sau đó kéo một khối bất kỳ để dời cả nhóm. Nhấn Esc để bỏ chọn.</div>
   </div>
   <div class="status" id="status">Video được mở và xử lý ngay trên máy tính của bạn, không tải lên máy chủ.</div>
  </section>
@@ -193,6 +193,8 @@ const newSub=(o={})=>Object.assign({id:++uid,text:'',start:null,end:null},o);
 const DEF_N=5,DEF_LEN=5;
 const blankSubs=()=>Array.from({length:DEF_N},(_,i)=>newSub({text:'subtitle '+(i+1),start:i*DEF_LEN,end:(i+1)*DEF_LEN}));
 const isDefaultSubs=()=>subs.length===DEF_N&&subs.every((x,i)=>x.text==='subtitle '+(i+1)&&x.start===i*DEF_LEN&&x.end===(i+1)*DEF_LEN);
+const r3=x=>Math.round(x*1000)/1000;
+let followHoldUntil=0;   /* tạm dừng tự cuộn theo vị trí phát (sau khi chủ động cuộn tới một phụ đề) */
 const multi=new Set();   /* các phụ đề đang được chọn hàng loạt (chỉ có tác dụng khi có từ 2 mục trở lên) */
 
 function time(t,ms=true){let n=Math.max(0,Math.round((Number(t)||0)*1000)),h=Math.floor(n/3600000);n%=3600000;let m=Math.floor(n/60000);n%=60000;let s=Math.floor(n/1000),z=n%1000;return String(h).padStart(2,'0')+':'+String(m).padStart(2,'0')+':'+String(s).padStart(2,'0')+(ms?'.'+String(z).padStart(3,'0'):'')}
@@ -207,7 +209,7 @@ function setStatus(s){$('status').textContent=s}
 function requestWaveDraw(){waveDirty=true}
 
 /* ===== Tooltip cảnh báo kiểu YouTube (máy tính & điện thoại) ===== */
-const YT_GAP_MSG='Bạn cần để trống ít nhất nửa giây để chèn một đoạn phụ đề mới. Hãy điều chỉnh mốc thời gian của đoạn này hoặc đoạn tiếp theo.';
+const YT_GAP_MSG='Dòng này chưa có thời gian kết thúc nên chưa thể chèn phụ đề mới ngay phía sau nó. Hãy đặt thời gian kết thúc cho dòng này trước.';
 function hideYtTip(){
   clearTimeout(tipTimer);
   ytTip.classList.remove('show');
@@ -353,7 +355,7 @@ function syncUiForTime(nowMs=performance.now()){
   const sv=duration?Math.round(t/duration*1000):0;
   if(sv!==lastSeekVal){lastSeekVal=sv;$('seek').value=sv}
 
-  if(duration && zoom > 1 && !drag && nowMs-lastScrollFollow>180){
+  if(duration && zoom > 1 && !drag && nowMs>followHoldUntil && nowMs-lastScrollFollow>180){
     let viewW = ws.clientWidth, totalW = viewW * zoom, curX = (t / duration) * totalW;
     if(curX < ws.scrollLeft + viewW*0.12 || curX > ws.scrollLeft + viewW*0.88){
       ws.scrollLeft = Math.max(0, curX - viewW * 0.35);
@@ -759,6 +761,18 @@ $('drill').onclick=()=>{
     if(s&&duration&&validTimes(s))startLoop(s);
   }else{stopLoop();setStatus('Đã tắt Drill.')}
 };
+function revealCue(s){
+  if(!duration||!s||!validTimes(s))return;
+  const total=waveStage.clientWidth||ws.clientWidth,view=ws.clientWidth;
+  if(!total||total<=view+1)return;
+  const x1=s.start/duration*total,x2=s.end/duration*total,pad=view*.12;
+  if(x1>=ws.scrollLeft+pad&&x2<=ws.scrollLeft+view-pad)return;   /* đã nằm gọn trong khung nhìn */
+  let target=(x1+x2)/2-view/2;
+  if(x2-x1>view-2*pad)target=x1-pad;
+  ws.scrollLeft=Math.max(0,Math.min(total-view,target));
+  followHoldUntil=performance.now()+4000;
+  requestWaveDraw();
+}
 function drillRow(s){
   if(!duration||!validTimes(s))return;
   startLoop(s,true);
@@ -772,19 +786,12 @@ function drillAt(t){
 const clampT=t=>duration?Math.min(duration,Math.max(0,t)):Math.max(0,t);
 const isValid=s=>s.text.trim()&&s.start!==null&&s.end!==null&&s.end>s.start;
 
-const MIN_INSERT_GAP=.5;
-function canInsertAfter(s){
-  if(!s||s.end===null||!isFinite(s.end))return false;
-  const upper=duration>0?duration:Infinity;
-  let nextStart=upper;
-  subs.forEach(o=>{
-    if(o.id!==s.id&&o.start!==null&&isFinite(o.start)&&o.start>=s.end-1e-6&&o.start<nextStart){
-      nextStart=o.start;
-    }
-  });
-  if(!isFinite(nextStart))return false;
-  const gap=Math.round((nextStart-s.end)*1000)/1000;
-  return gap>=MIN_INSERT_GAP-1e-6;
+const INS_LEN=1;
+function canInsertAfter(s){return !!s&&s.end!==null&&isFinite(s.end)}
+function nextSubTitle(){
+  let m=subs.length;
+  subs.forEach(x=>{const r=/^subtitle (\d+)$/.exec(x.text.trim());if(r)m=Math.max(m,+r[1])});
+  return 'subtitle '+(m+1);
 }
 
 function syncMulti(){rowEls.forEach((el,k)=>el.classList.toggle('msel',multi.size>1&&multi.has(k)))}
@@ -883,17 +890,30 @@ function insertAfter(targetId,btnEl){
     return;
   }
   hideYtTip();
-  const fresh=newSub();
+  snapshot();
+  const st=r3(cur.end),en=r3(st+INS_LEN),E=1e-6;
+  const later=subs.filter(o=>o!==cur&&o.start!==null&&isFinite(o.start)&&o.start>=cur.end-E);
+  let shift=0;
+  if(later.length){
+    const nextStart=Math.min(...later.map(o=>o.start));
+    if(nextStart<en-E){            /* chưa đủ 1 giây trống → dời các phụ đề phía sau ra để lấy chỗ */
+      shift=r3(en-nextStart);
+      later.forEach(o=>{o.start=r3(o.start+shift);if(o.end!==null&&isFinite(o.end))o.end=r3(o.end+shift)});
+    }
+  }
+  const fresh=newSub({text:nextSubTitle(),start:st,end:en});
   subs.splice(idx+1,0,fresh);
   selected=fresh.id;
   render();requestWaveDraw();
+  revealCue(fresh);
   const rowEl=rowEls.get(fresh.id);
   if(rowEl){
     revealRow(fresh.id);
     const ta=rowEl.querySelector('textarea');
-    if(ta)ta.focus();
+    if(ta){ta.focus();ta.select()}
   }
-  setStatus('Đã chèn thêm dòng phụ đề mới bên dưới.');
+  const maxEnd=subs.reduce((m,x)=>(x.end!==null&&isFinite(x.end)&&x.end>m)?x.end:m,0);
+  setStatus('Đã chèn phụ đề mới '+INS_LEN+' giây ('+time(st)+' → '+time(en)+').'+(shift?' Đã dời '+later.length+' phụ đề phía sau thêm '+shift.toFixed(3)+'s để lấy chỗ.':'')+(duration&&maxEnd>duration?' Lưu ý: có phụ đề vượt quá độ dài video.':'')+' Bấm ↶ Hoàn tác nếu cần.');
 }
 
 function buildRow(s){
@@ -910,7 +930,7 @@ function buildRow(s){
      '<button type="button" class="iconbtn jump" title="Tua video đến thời gian bắt đầu">▶</button>'+
      '<button type="button" class="iconbtn del" title="Xóa dòng phụ đề này">✕</button>'+
    '</div>'+
-   '<button type="button" class="ins-plus" aria-label="'+YT_GAP_MSG+'">+</button>';
+   '<button type="button" class="ins-plus" aria-label="Chèn phụ đề mới (1 giây) phía dưới dòng này" title="Chèn phụ đề mới dài 1 giây ngay sau dòng này">+</button>';
 
   const insBtn=d.querySelector('.ins-plus');
   insBtn.addEventListener('pointerdown',e=>{e.stopPropagation();if(e.pointerType!=='mouse'&&!canInsertAfter(s))showYtTipAtEl(insBtn,4200)});
@@ -951,8 +971,8 @@ function buildRow(s){
     if(loopId===s.id)loopId=null;
     render();requestWaveDraw();
   };
-  d.addEventListener('pointerdown',e=>{select(s.id);if(drill&&!e.target.closest('button,.grip'))drillRow(s)});
-  d.addEventListener('focusin',e=>{if(selected!==s.id)select(s.id);if(drill&&!e.target.closest('button'))drillRow(s)});
+  d.addEventListener('pointerdown',e=>{select(s.id);revealCue(s);if(drill&&!e.target.closest('button,.grip'))drillRow(s)});
+  d.addEventListener('focusin',e=>{if(selected!==s.id){select(s.id);revealCue(s)}if(drill&&!e.target.closest('button'))drillRow(s)});
   d.querySelector('.grip').addEventListener('pointerdown',e=>startDrag(e,d));
   rowEls.set(s.id,d);
   flagBad(d,s);
@@ -973,12 +993,10 @@ function render(){
 
 $('addRow').onclick=()=>{
   const last=subs.reduce((m,x)=>(x.end!==null&&isFinite(x.end)&&x.end>m)?x.end:m,0);
-  let maxNo=subs.length;
-  subs.forEach(x=>{const m=/^subtitle (\d+)$/.exec(x.text.trim());if(m)maxNo=Math.max(maxNo,+m[1])});
   const st=Math.round(last*1000)/1000,en=Math.round((last+DEF_LEN)*1000)/1000;
-  const n=newSub({text:'subtitle '+(maxNo+1),start:st,end:en});
+  const n=newSub({text:nextSubTitle(),start:st,end:en});
   subs.push(n);selected=n.id;
-  render();requestWaveDraw();
+  render();requestWaveDraw();revealCue(n);
   list.scrollTop=list.scrollHeight;
   const ta=rowEls.get(n.id).querySelector('textarea');ta.focus();ta.select();
   setStatus('Đã thêm phụ đề mới '+DEF_LEN+' giây, nối tiếp phía sau ('+time(st)+' → '+time(en)+').'+(duration&&st>=duration?' Lưu ý: mốc này đã vượt quá độ dài video.':''));
@@ -1274,38 +1292,69 @@ function beginBlockDrag(e,s,inBatch){
   if(!duration||!cssW)return;
   const members=(inBatch?subs.filter(x=>multi.has(x.id)):[s]).filter(validTimes);
   if(!members.length)return;
-  const ids=new Set(members.map(m=>m.id));
-  const orig=members.map(m=>({m,s0:m.start,e0:m.end}));
-  const others=subs.filter(o=>!ids.has(o.id)&&validTimes(o)),E=1e-6;
-  /* Giới hạn độ dời: không chồng lên phụ đề không được chọn, không ra ngoài [0, độ dài video] */
-  let lo=-Infinity,hi=Infinity;
-  members.forEach(m=>{
-    lo=Math.max(lo,-m.start);
-    hi=Math.min(hi,duration-m.end);
-    others.forEach(o=>{
-      if(o.end<=m.start+E)lo=Math.max(lo,o.end-m.start);
-      else if(o.start>=m.end-E)hi=Math.min(hi,o.start-m.end);
-    });
-  });
-  if(lo>0)lo=0;if(hi<0)hi=0;
+  beginSwapDrag(e,members,cssW,inBatch,s);
+}
+
+/* Kéo khối (một hoặc nhiều): còn chỗ trống thì dời tự do; chạm phụ đề kế bên và kéo đè quá nửa
+   thì hai bên hoán đổi vị trí + thời gian cho nhau. Phụ đề nằm xen giữa các khối được chọn sẽ dời cùng nhóm. */
+function beginSwapDrag(e,members,cssW,inBatch,clicked){
+  const E=1e-6;
+  const lane=subs.filter(validTimes).sort((a,b)=>a.start-b.start||a.end-b.end);
+  const A=Math.min(...members.map(m=>m.start)),B=Math.max(...members.map(m=>m.end)),Lu=B-A;
+  const unit=lane.filter(x=>x.end>A+E&&x.start<B-E);
+  const uset=new Set(unit);
+  const others=lane.filter(x=>!uset.has(x));
+  const orig=new Map(lane.map(x=>[x.id,{s:x.start,e:x.end}]));
+  const o=x=>orig.get(x.id);
+  const cen=x=>(o(x).s+o(x).e)/2;
+  const UNIT={};
+  const k=others.filter(x=>o(x).e<=A+E).length;           /* số phụ đề nằm hẳn bên trái nhóm */
+  const keepMulti=inBatch?[...multi]:[];
   const pxPerSec=cssW/duration,startX=e.clientX,sc0=ws.scrollLeft,pid=e.pointerId;
-  let lastX=startX,moved=false,dt=0,snapped=false,done=false,raf=0,blocked=false;
-  const compute=()=>{
-    let d=((lastX-startX)+(ws.scrollLeft-sc0))/pxPerSec;
-    blocked=d<lo-1e-9||d>hi+1e-9;
-    d=Math.round(Math.max(lo,Math.min(hi,d))*1000)/1000;
-    return Math.max(lo,Math.min(hi,d));
+  let lastX=startX,moved=false,snapped=false,done=false,raf=0,slot=k,blocked=false,mid=[];
+  const layout=raw=>{
+    let r=0,l=0;
+    for(let j=k;j<others.length;j++){if(cen(others[j])<B+raw)r++;else break}      /* mép phải nhóm vượt qua tâm phụ đề bên phải */
+    for(let j=k-1;j>=0;j--){if(cen(others[j])>A+raw)l++;else break}               /* mép trái nhóm vượt qua tâm phụ đề bên trái */
+    slot=k+r-l;
+    const res=new Map();
+    lane.forEach(x=>res.set(x.id,{s:o(x).s,e:o(x).e}));
+    blocked=false;mid=[];
+    let newA=A;
+    if(slot===k){
+      let lo=k>0?o(others[k-1]).e:0;
+      let hi=Math.min(k<others.length?o(others[k]).s-Lu:Infinity,duration-Lu);
+      lo=Math.min(lo,A);hi=Math.max(hi,A);
+      const na=A+raw;
+      blocked=na<lo-1e-9||na>hi+1e-9;
+      newA=Math.max(lo,Math.min(hi,na));
+    }else{
+      mid=slot>k?others.slice(k,slot):others.slice(slot,k);
+      const before=slot>k?[UNIT,...mid]:[...mid,UNIT];
+      const after =slot>k?[...mid,UNIT]:[UNIT,...mid];
+      const ob=x=>x===UNIT?{s:A,e:B}:o(x);
+      let cur=ob(before[0]).s;
+      after.forEach((x,i)=>{
+        if(i>0)cur+=ob(before[i]).s-ob(before[i-1]).e;      /* giữ nguyên các khoảng trống theo thứ tự */
+        const len=ob(x).e-ob(x).s;
+        if(x===UNIT)newA=cur;else res.set(x.id,{s:r3(cur),e:r3(cur+len)});
+        cur+=len;
+      });
+    }
+    const shift=newA-A;
+    unit.forEach(x=>res.set(x.id,{s:r3(o(x).s+shift),e:r3(o(x).e+shift)}));
+    return res;
   };
   const apply=()=>{
-    const d=compute();
-    if(d===dt)return;
+    const raw=((lastX-startX)+(ws.scrollLeft-sc0))/pxPerSec;
+    const res=layout(raw);
+    const diff=lane.filter(x=>{const r=res.get(x.id);return Math.abs(x.start-r.s)>1e-9||Math.abs(x.end-r.e)>1e-9});
+    if(!diff.length)return;
     if(!snapped){snapshot();snapped=true}
-    dt=d;
-    orig.forEach(o=>{o.m.start=Math.round((o.s0+dt)*1000)/1000;o.m.end=Math.round((o.e0+dt)*1000)/1000});
-    members.forEach(m=>{
-      const el=rowEls.get(m.id);if(!el)return;
-      ['start','end'].forEach(k=>{el.querySelector('input[data-k="'+k+'"]').value=time(m[k])});
-      flagBad(el,m);
+    diff.forEach(x=>{
+      const r=res.get(x.id);x.start=r.s;x.end=r.e;
+      const el=rowEls.get(x.id);
+      if(el){['start','end'].forEach(kk=>{el.querySelector('input[data-k="'+kk+'"]').value=time(x[kk])});flagBad(el,x)}
     });
     updateState();markPlaying();requestWaveDraw();
   };
@@ -1332,16 +1381,28 @@ function beginBlockDrag(e,s,inBatch){
     document.body.classList.remove('cuedrag');
     if(moved){
       apply();
-      if(dt!==0){
+      const swapped=slot!==k&&mid.length>0;
+      if(swapped){
+        /* đổi luôn thứ tự các dòng trong danh sách theo vị trí mới */
+        const items=[...unit,...mid];
+        const pos=items.map(x=>subs.indexOf(x)).sort((a,b)=>a-b);
+        [...items].sort((a,b)=>a.start-b.start).forEach((x,i)=>{subs[pos[i]]=x});
+        selected=clicked.id;
+        render();
+        keepMulti.forEach(id=>multi.add(id));
+        select(clicked.id,true);
+        requestWaveDraw();revealRow(clicked.id);
+      }
+      if(snapped){
         save(true);
-        if(v.paused&&s.start!==null)seek(s.start);
-        const cnt=members.length;
-        setStatus('Đã dời '+(cnt>1?cnt+' phụ đề':'phụ đề')+' '+(dt>0?'+':'−')+Math.abs(dt).toFixed(3)+'s'+(blocked?' (đã chạm phụ đề kế bên hoặc mép video nên không dời thêm được)':'')+'. Bấm ↶ Hoàn tác nếu cần.');
-      }else if(blocked){
-        setStatus('Không còn chỗ trống để dời theo hướng này.');
+        if(v.paused)seek(clicked.start);
+        const who=members.length>1?'nhóm '+members.length+' phụ đề':'phụ đề';
+        setStatus(swapped
+          ?'Đã hoán đổi vị trí '+who+' với '+mid.length+' phụ đề kế bên (độ dài mỗi phụ đề giữ nguyên). Bấm ↶ Hoàn tác nếu cần.'
+          :'Đã dời '+who+' (từ '+time(A)+' sang '+time(Math.min(...members.map(m=>m.start)))+')'+(blocked?'. Đã chạm phụ đề kế bên hoặc mép video; kéo đè quá nửa phụ đề kế bên để hoán đổi vị trí':'')+'. Bấm ↶ Hoàn tác nếu cần.');
       }
     }else if(inBatch){
-      select(s.id);   /* nhấp không kéo vào một khối đang chọn nhóm → chỉ chọn riêng khối đó */
+      select(clicked.id);   /* nhấp không kéo vào một khối đang chọn nhóm → chỉ chọn riêng khối đó */
     }
     requestWaveDraw();
   };
