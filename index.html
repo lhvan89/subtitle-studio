@@ -52,7 +52,7 @@ body.resizing video,body.resizing canvas{pointer-events:none}
 body.cuedrag,body.cuedrag *{cursor:grabbing!important;user-select:none!important}
 .cue-block.sel{background:#35c98b;color:#052016}
 .cue-text{display:block;width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-canvas{display:block;width:100%;height:160px;background:#0b1420;cursor:crosshair;position:relative;z-index:1}
+canvas{display:block;width:100%;height:160px;background:#0b1420;cursor:crosshair;position:sticky;left:0;z-index:1}
 .hint{font-size:11px;color:var(--muted);margin-top:7px}
 .status{padding:9px 14px;border-top:1px solid var(--line);font-size:11px;color:var(--muted)}
 
@@ -146,7 +146,7 @@ body.dragging-active{user-select:none;-webkit-user-select:none;cursor:grabbing}
   <div class="wavebox">
    <div class="wavehead">
     <div><b>BIỂU ĐỒ ÂM THANH</b> <span style="margin-left:8px">🔵 Vị trí phát 🟢 Bắt đầu 🟠 Kết thúc</span></div>
-    <div class="zoom-ctrl" title="Phóng to biểu đồ sóng âm (tối đa 15x)">
+    <div class="zoom-ctrl" title="Phóng to biểu đồ sóng âm: 1.0x = 30 giây vừa khít chiều rộng khung (tối đa 15x)">
      <span>Thu phóng:</span>
      <button id="zoomOut" type="button">−</button>
      <input id="zoom" type="range" min="1" max="15" step="0.5" value="1">
@@ -160,7 +160,7 @@ body.dragging-active{user-select:none;-webkit-user-select:none;cursor:grabbing}
      <canvas id="wave" width="1200" height="160"></canvas>
     </div>
    </div>
-   <div class="hint">Nhấp vào khối/text phụ đề để tua tới vị trí tương ứng dưới sóng âm. Nhấp hoặc kéo trên biểu đồ để tua (khi video đang tạm dừng sẽ giữ trạng thái tạm dừng). Với dòng đang chọn, kéo vạch xanh (bắt đầu) hoặc vạch cam (kết thúc) để chỉnh thời gian trực tiếp. Lăn chuột trên biểu đồ để phóng to sóng âm. Kéo khối phụ đề phía trên sóng âm sang trái/phải để dời thời gian (còn chỗ trống thì dời tự do; kéo đè quá nửa phụ đề kế bên thì hoán đổi vị trí và thời gian với nó, áp dụng cả khi chọn nhiều khối). Chọn nhiều khối: Ctrl/Shift + nhấp, hoặc kéo khung chọn trên vùng trống của thanh phụ đề, hoặc Ctrl + A; sau đó kéo một khối bất kỳ để dời cả nhóm. Nhấn Esc để bỏ chọn.</div>
+   <div class="hint">Nhấp vào khối phụ đề phía trên sóng âm để phát phụ đề đó từ đầu (bật Drill thì phát lặp); nhấp vào dòng ở danh sách bên phải chỉ chọn và cuộn sóng âm tới đoạn tương ứng, video chỉ chạy khi bạn bấm Phát. Sóng âm giữ nguyên vị trí bạn đã cuộn, không tự chạy theo con trỏ phát. Nhấp hoặc kéo trên biểu đồ để tua (khi video đang tạm dừng sẽ giữ trạng thái tạm dừng). Với dòng đang chọn, kéo vạch xanh (bắt đầu) hoặc vạch cam (kết thúc) để chỉnh thời gian trực tiếp. Lăn chuột trên biểu đồ để phóng to sóng âm. Kéo khối phụ đề phía trên sóng âm sang trái/phải để dời thời gian (còn chỗ trống thì dời tự do; kéo đè quá nửa phụ đề kế bên thì hoán đổi vị trí và thời gian với nó, áp dụng cả khi chọn nhiều khối). Chọn nhiều khối: Ctrl/Shift + nhấp, hoặc kéo khung chọn trên vùng trống của thanh phụ đề, hoặc Ctrl + A; sau đó kéo một khối bất kỳ để dời cả nhóm. Nhấn Esc để bỏ chọn.</div>
   </div>
   <div class="status" id="status">Video được mở và xử lý ngay trên máy tính của bạn, không tải lên máy chủ.</div>
  </section>
@@ -194,7 +194,6 @@ const DEF_N=5,DEF_LEN=5;
 const blankSubs=()=>Array.from({length:DEF_N},(_,i)=>newSub({text:'subtitle '+(i+1),start:i*DEF_LEN,end:(i+1)*DEF_LEN}));
 const isDefaultSubs=()=>subs.length===DEF_N&&subs.every((x,i)=>x.text==='subtitle '+(i+1)&&x.start===i*DEF_LEN&&x.end===(i+1)*DEF_LEN);
 const r3=x=>Math.round(x*1000)/1000;
-let followHoldUntil=0;   /* tạm dừng tự cuộn theo vị trí phát (sau khi chủ động cuộn tới một phụ đề) */
 const multi=new Set();   /* các phụ đề đang được chọn hàng loạt (chỉ có tác dụng khi có từ 2 mục trở lên) */
 
 function time(t,ms=true){let n=Math.max(0,Math.round((Number(t)||0)*1000)),h=Math.floor(n/3600000);n%=3600000;let m=Math.floor(n/60000);n%=60000;let s=Math.floor(n/1000),z=n%1000;return String(h).padStart(2,'0')+':'+String(m).padStart(2,'0')+':'+String(s).padStart(2,'0')+(ms?'.'+String(z).padStart(3,'0'):'')}
@@ -302,30 +301,35 @@ function updateOverlay(){
   subOverlay.addEventListener('pointercancel',finish);
 })();
 
+const WAVE_BASE_SECS=30;   /* 1.0x = 30 giây nằm vừa khít chiều rộng khung sóng âm */
+const totalWaveW=(viewW,z)=>Math.round(viewW*z*Math.max(1,(duration||0)/WAVE_BASE_SECS));
 function setZoom(z, focusRatio=null){
   zoom = Math.max(1, Math.min(15, Math.round(z * 2) / 2));
   $('zoom').value = zoom;
   $('zoomVal').textContent = zoom.toFixed(1) + 'x';
 
-  let viewW = ws.clientWidth || 600;
-  let totalCssW = Math.round(viewW * zoom);
-  let ratio = focusRatio !== null ? focusRatio : (duration ? (v.currentTime || 0) / duration : 0);
+  const viewW = ws.clientWidth || 600;
+  const totalCssW = totalWaveW(viewW, zoom);
+  const curTotal = waveStage.clientWidth || 0;
+  const ratio = focusRatio !== null ? focusRatio : (curTotal ? Math.max(0, Math.min(1, (ws.scrollLeft + viewW / 2) / curTotal)) : 0);
 
   waveStage.style.width = totalCssW + 'px';
-  cv.style.width = totalCssW + 'px';
+  /* canvas chỉ rộng bằng khung nhìn (dính trái khi cuộn), mỗi lần vẽ chỉ vẽ đoạn đang thấy → sắc nét cả với video dài */
+  cv.style.width = viewW + 'px';
   cv.style.height = '160px';
 
   const dpr = Math.min(2, window.devicePixelRatio || 1);
-  cv.width = Math.min(16384, Math.max(600, Math.round(totalCssW * dpr)));
+  cv.width = Math.max(1, Math.round(viewW * dpr));
   cv.height = Math.round(160 * dpr);
 
-  if (zoom > 1) {
+  if (totalCssW > viewW) {
     ws.scrollLeft = Math.max(0, ratio * totalCssW - viewW / 2);
   } else {
     ws.scrollLeft = 0;
   }
   requestWaveDraw();
 }
+ws.addEventListener('scroll', () => requestWaveDraw(), {passive: true});
 
 $('zoom').oninput = e => setZoom(+e.target.value);
 $('zoomOut').onclick = () => setZoom(zoom - 0.5);
@@ -334,7 +338,7 @@ $('zoomIn').onclick = () => setZoom(zoom + 0.5);
 ws.addEventListener('wheel', e => {
   if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
     e.preventDefault();
-    let r = cv.getBoundingClientRect();
+    let r = waveStage.getBoundingClientRect();
     let pointerRatio = r.width ? Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) : 0.5;
     setZoom(zoom + (e.deltaY < 0 ? 0.5 : -0.5), pointerRatio);
   }
@@ -355,13 +359,6 @@ function syncUiForTime(nowMs=performance.now()){
   const sv=duration?Math.round(t/duration*1000):0;
   if(sv!==lastSeekVal){lastSeekVal=sv;$('seek').value=sv}
 
-  if(duration && zoom > 1 && !drag && nowMs>followHoldUntil && nowMs-lastScrollFollow>180){
-    let viewW = ws.clientWidth, totalW = viewW * zoom, curX = (t / duration) * totalW;
-    if(curX < ws.scrollLeft + viewW*0.12 || curX > ws.scrollLeft + viewW*0.88){
-      ws.scrollLeft = Math.max(0, curX - viewW * 0.35);
-      lastScrollFollow = nowMs;
-    }
-  }
   markPlaying();
   updateOverlay();
   if(Math.abs(t-lastDrawnTime)>0.008||waveDirty){
@@ -433,7 +430,7 @@ $('file').onchange=e=>{
 };
 v.onloadedmetadata=()=>{duration=v.duration||0;lastWsW=ws.clientWidth||0;['minus','plus','play','seek'].forEach(id=>$(id).disabled=false);document.querySelectorAll('.pick').forEach(b=>b.disabled=false);setStatus('Video đã sẵn sàng · Thời lượng '+time(duration,false)+(wasRestore?' · đã khôi phục video và vị trí phát lần trước':'')+(srtNote?' · '+srtNote:''));srtNote='';
   if(restorePos>0){seek(Math.min(restorePos,Math.max(0,duration-.1)));restorePos=0}
-  wasRestore=false;setZoom(zoom);syncUiForTime();makeWave()};
+  wasRestore=false;setZoom(zoom,duration?Math.min(1,(v.currentTime||0)/duration):0);syncUiForTime();makeWave()};
 v.onseeked=()=>{requestWaveDraw();syncUiForTime()};
 v.onplay=()=>{$('play').textContent='❚❚ Tạm dừng';markPlaying();requestWaveDraw()};
 v.onpause=()=>{$('play').textContent='▶ Phát';markPlaying();requestWaveDraw()};
@@ -473,7 +470,7 @@ $('seek').oninput=e=>{stopLoop();seek(+e.target.value/1000*duration)};
 
 function timeAtClientX(clientX){
   if(!duration)return 0;
-  const r=cv.getBoundingClientRect();
+  const r=waveStage.getBoundingClientRect();
   if(!r.width)return 0;
   const ratio=Math.max(0,Math.min(1,(clientX-r.left)/r.width));
   return ratio*duration;
@@ -524,7 +521,10 @@ function renderCueTrack(){
 function draw(){
   renderCueTrack();
   let w=cv.width,h=cv.height,k=h/160,trackH=42*k,mid=(trackH+h)/2,wh=h-trackH;
-  const x=t=>duration?Math.max(0,Math.min(w,t/duration*w)):0;
+  const sc=cv.width/(ws.clientWidth||cv.width||1);              /* tỉ lệ điểm ảnh canvas / px CSS */
+  const totalPx=(waveStage.clientWidth||ws.clientWidth||1)*sc;   /* chiều rộng toàn bộ dòng thời gian */
+  const scrollPx=ws.scrollLeft*sc;
+  const x=t=>duration?(t/duration*totalPx-scrollPx):0;
   cx.clearRect(0,0,w,h);
   cx.fillStyle='#0b1420';cx.fillRect(0,0,w,h);
   cx.fillStyle='#0f1c2c';cx.fillRect(0,0,w,trackH);
@@ -546,16 +546,18 @@ function draw(){
   cx.lineWidth=Math.max(1.2, Math.min(2, k*1.2));
   cx.beginPath();
   if(peaks){
-    let step=w/peaks.length;
-    for(let i=0;i<peaks.length;i++){
+    const step=totalPx/peaks.length;
+    const i0=Math.max(0,Math.floor((scrollPx-2)/step)-1),i1=Math.min(peaks.length-1,Math.ceil((scrollPx+w+2)/step)+1);
+    for(let i=i0;i<=i1;i++){
       let a=Math.max(2,peaks[i]*wh*.43);
-      let px=i*step;
+      let px=i*step-scrollPx;
       cx.moveTo(px,mid-a);
       cx.lineTo(px,mid+a);
     }
   }else{
     for(let px=0;px<w;px+=8){
-      let a=4+Math.abs(Math.sin(px*.021)*Math.cos(px*.009))*13;
+      const ap=px+scrollPx;
+      let a=4+Math.abs(Math.sin(ap*.021)*Math.cos(ap*.009))*13;
       cx.moveTo(px,mid-a);
       cx.lineTo(px,mid+a);
     }
@@ -586,7 +588,7 @@ async function makeWave(){
     let C=window.AudioContext||window.webkitAudioContext;
     if(!C)return;
     let ac=new C(),buf=await fetch(url).then(r=>r.arrayBuffer()),audio=await ac.decodeAudioData(buf),data=audio.getChannelData(0);
-    let count=8000,block=Math.max(1,Math.floor(data.length/count));
+    let count=Math.max(8000,Math.min(400000,Math.round((audio.duration||duration||0)*200))),block=Math.max(1,Math.floor(data.length/count));
     peaks=[];
     let stride=Math.max(1,Math.floor(block/24));
     for(let i=0;i<count;i++){
@@ -770,11 +772,11 @@ function revealCue(s){
   let target=(x1+x2)/2-view/2;
   if(x2-x1>view-2*pad)target=x1-pad;
   ws.scrollLeft=Math.max(0,Math.min(total-view,target));
-  followHoldUntil=performance.now()+4000;
   requestWaveDraw();
 }
 function drillRow(s){
   if(!duration||!validTimes(s))return;
+  if(v.paused){select(s.id);return}   /* đang tạm dừng: chỉ chọn + cuộn tới đoạn đó, khi bấm Phát mới chạy */
   startLoop(s,true);
 }
 function drillAt(t){
@@ -817,7 +819,7 @@ function stopLoop(){if(loopId!==null){loopId=null;markPlaying()}}
 function startLoop(s,keepPos){
   if(!duration){setStatus('Hãy mở video trước khi phát lặp.');return}
   if(s.start===null||s.end===null||s.end<=s.start){setStatus('Dòng này cần có thời gian bắt đầu và kết thúc hợp lệ để phát lặp.');return}
-  select(s.id);loopId=s.id;
+  select(s.id,multi.size>1&&multi.has(s.id));loopId=s.id;
   if(!(keepPos&&v.currentTime>=s.start&&v.currentTime<s.end))seek(s.start);
   v.play();markPlaying();
   setStatus('Đang phát lặp dòng này. Kéo vạch xanh/cam trên biểu đồ để chỉnh thời gian trực tiếp; nhấn ❚❚ để dừng.');
@@ -971,8 +973,8 @@ function buildRow(s){
     if(loopId===s.id)loopId=null;
     render();requestWaveDraw();
   };
-  d.addEventListener('pointerdown',e=>{select(s.id);revealCue(s);if(drill&&!e.target.closest('button,.grip'))drillRow(s)});
-  d.addEventListener('focusin',e=>{if(selected!==s.id){select(s.id);revealCue(s)}if(drill&&!e.target.closest('button'))drillRow(s)});
+  d.addEventListener('pointerdown',e=>{select(s.id);revealCue(s);if(!e.target.closest('button,.grip')){if(drill)drillRow(s);else if(!v.paused&&validTimes(s))seek(s.start)}});
+  d.addEventListener('focusin',e=>{if(selected!==s.id){select(s.id);revealCue(s);if(!drill&&!v.paused&&!e.target.closest('button')&&validTimes(s))seek(s.start)}if(drill&&!e.target.closest('button'))drillRow(s)});
   d.querySelector('.grip').addEventListener('pointerdown',e=>startDrag(e,d));
   rowEls.set(s.id,d);
   flagBad(d,s);
@@ -1158,13 +1160,13 @@ function pointer(e){
 }
 function edgeAt(e){
   const sel=subs.find(s=>s.id===selected);if(!sel||!duration)return null;
-  const r=cv.getBoundingClientRect(),px=e.clientX-r.left;let best=null,bd=9;
+  const r=waveStage.getBoundingClientRect(),px=e.clientX-r.left;let best=null,bd=9;
   ['start','end'].forEach(k=>{if(sel[k]===null)return;const d=Math.abs(sel[k]/duration*r.width-px);if(d<bd){bd=d;best=k}});
   return best;
 }
 function blockAt(e){
   if(!duration)return null;
-  const r=cv.getBoundingClientRect();
+  const r=waveStage.getBoundingClientRect();
   if(e.clientY-r.top>42*r.height/160)return null;
   const t=(e.clientX-r.left)/r.width*duration;
   return subs.find(s=>s.start!==null&&s.end!==null&&t>=s.start&&t<s.end)||null;
@@ -1176,7 +1178,7 @@ function revealRow(id){
 }
 function moveEdge(e){
   const sel=subs.find(s=>s.id===selected);if(!sel){edgeDrag=null;return}
-  const r=cv.getBoundingClientRect();
+  const r=waveStage.getBoundingClientRect();
   let t=clampT((e.clientX-r.left)/r.width*duration);
   setT(sel,edgeDrag,t,true);
   if(v.paused&&sel[edgeDrag]!==null)seek(sel[edgeDrag]);
@@ -1283,6 +1285,8 @@ function blockPointerDown(e,s){
   if(drill){
     if(wasPaused){loopId=s.id;markPlaying()}
     else startLoop(s);
+  }else{
+    const pr=v.play();if(pr&&pr.catch)pr.catch(()=>{});   /* Drill tắt: phát từ đầu phụ đề được bấm */
   }
   beginBlockDrag(e,s,inBatch);
 }
