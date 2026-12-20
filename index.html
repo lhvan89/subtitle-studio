@@ -26,6 +26,13 @@ body.resizing video,body.resizing canvas{pointer-events:none}
 
 /* Lớp phủ phụ đề trên khung video */
 .sub-overlay{position:absolute;left:0;top:0;width:max-content;max-width:calc(100% - 16px);padding:7px 14px;border-radius:8px;background:rgba(5,9,15,.82);border:1px solid rgba(255,255,255,.16);color:#fff;font-size:clamp(14px,2.1vw,22px);font-weight:600;line-height:1.35;text-align:center;white-space:pre-line;overflow-wrap:break-word;text-shadow:0 2px 6px rgba(0,0,0,.85);cursor:ns-resize;touch-action:none;user-select:none;z-index:3;box-shadow:0 6px 18px rgba(0,0,0,.45)}
+.seekrow{background:#0b1118;border-bottom:1px solid var(--line);padding:5px 0 3px}
+.seekrow input[type=range]{display:block;width:100%;min-width:0;margin:0;height:18px;flex:none}
+.controls #langBtn{margin-left:auto;flex:none;background:#fff;color:#0b0f14;border-color:#fff;font-weight:800;letter-spacing:.3px;min-width:64px}
+.controls #langBtn:hover{background:#e9eef5;border-color:#e9eef5}
+.sub-overlay .ov1,.sub-overlay .ov2{display:block}
+.sub-overlay .ov2{color:#ffd54a;font-size:.78em;font-weight:600;line-height:1.3;margin-top:3px}
+.sub-overlay .ov2.solo{font-size:1em;margin-top:0}
 .sub-overlay:hover{border-color:rgba(75,163,255,.75)}
 .sub-overlay.dragging{cursor:ns-resize;border-color:var(--blue);background:rgba(17,40,66,.92)}
 
@@ -73,6 +80,12 @@ canvas{display:block;width:100%;height:160px;background:#0b1420;cursor:crosshair
 .num{font-weight:800;color:#64b4ff;font-size:11px;font-variant-numeric:tabular-nums}
 .row textarea{display:block;width:100%;min-width:0;min-height:62px;height:100%;resize:none;background:#0c1420;border:1px solid var(--line);border-radius:7px;padding:6px 8px;color:var(--txt);font:13px/1.35 system-ui,-apple-system,Segoe UI,sans-serif;outline:none}
 .row textarea:focus{border-color:var(--blue)}
+.row .txtcol{display:flex;flex-direction:column;gap:4px;min-width:0}
+.row .txtcol textarea{flex:1 1 0;height:auto;min-height:45px;padding:4px 8px}
+.row .txtcol textarea.t1{min-height:45px}
+.row textarea.t2{color:#ffd54a;font-size:11.5px;border-color:#4d4420}
+.row textarea.t2:focus{border-color:#ffd54a}
+.row textarea.t2::placeholder{color:#8f7f3a}
 .tcol,.acol{display:flex;flex-direction:column;gap:5px;justify-content:center}
 .tin{display:flex;gap:4px}
 .tin input{width:100px;min-width:0;height:28px;background:#0d1622;border:1px solid var(--line);border-radius:6px;color:var(--txt);padding:0 6px;font:12px/1 system-ui,sans-serif;font-variant-numeric:tabular-nums;outline:none}
@@ -137,11 +150,12 @@ body.dragging-active{user-select:none;-webkit-user-select:none;cursor:grabbing}
    <video id="video" controls playsinline style="display:none"></video>
    <div class="sub-overlay" id="subOverlay" style="display:none" title="Kéo lên/xuống để đổi vị trí phụ đề (luôn căn giữa theo chiều ngang)"></div>
   </div>
+  <div class="seekrow"><input id="seek" type="range" min="0" max="1000" value="0" disabled title="Tua video (kéo để tua, sóng âm sẽ cuộn theo)"></div>
   <div class="controls">
-   <button id="minus" disabled>−1s</button><button id="play" class="primary" disabled>▶ Phát</button><button id="plus" disabled>+1s</button>
+   <button id="play" class="primary" disabled>▶ Phát</button>
    <button id="drill" class="toggle" type="button" aria-pressed="false" title="Drill: tự động phát lặp một phụ đề khi bạn bấm vào dòng phụ đề hoặc vùng phụ đề trên biểu đồ âm thanh">🔁 Drill: Tắt</button>
    <span class="clock" id="clock">00:00:00.000</span>
-   <input id="seek" type="range" min="0" max="1000" value="0" disabled title="Tua video">
+   <button id="langBtn" type="button" title="Chọn phụ đề hiển thị trong khung video (và khi xuất file .srt): EN (subtitle 1) → EN-VI (cả hai) → VI (subtitle 2)">EN</button>
   </div>
   <div class="wavebox">
    <div class="wavehead">
@@ -185,15 +199,23 @@ body.dragging-active{user-select:none;-webkit-user-select:none;cursor:grabbing}
 </div>
 <script>
 const $=id=>document.getElementById(id),v=$('video'),cv=$('wave'),cx=cv.getContext('2d'),ws=$('waveScroll'),waveStage=$('waveStage'),cueTrack=$('cueTrack'),list=$('list'),playerBox=$('playerBox'),subOverlay=$('subOverlay'),ytTip=$('ytTip');
-let duration=0,subs=[],selected=null,url=null,peaks=null,drag=false,zoom=1,uid=0,loopId=null,edgeDrag=null,drill=false,seekGesture=false,undoSnap=null,videoSig=null,saveTimer=0,storeOK=true,restorePos=0,pickedVideo=false,wasRestore=false;
+let duration=0,subs=[],selected=null,url=null,peaks=null,peaksDur=0,waveMsg='',drag=false,zoom=1,uid=0,loopId=null,edgeDrag=null,drill=false,seekGesture=false,undoSnap=null,videoSig=null,saveTimer=0,storeOK=true,restorePos=0,pickedVideo=false,wasRestore=false;
 let overlayPos=null,tipTimer=0;
 let lastDrawnTime=-1,lastClockStr='',lastSeekVal=-1,waveDirty=true,lastScrollFollow=0;
 const rowEls=new Map();
-const newSub=(o={})=>Object.assign({id:++uid,text:'',start:null,end:null},o);
+const newSub=(o={})=>Object.assign({id:++uid,text:'',text2:'',start:null,end:null},o);
 const DEF_N=5,DEF_LEN=5;
 const blankSubs=()=>Array.from({length:DEF_N},(_,i)=>newSub({text:'subtitle '+(i+1),start:i*DEF_LEN,end:(i+1)*DEF_LEN}));
-const isDefaultSubs=()=>subs.length===DEF_N&&subs.every((x,i)=>x.text==='subtitle '+(i+1)&&x.start===i*DEF_LEN&&x.end===(i+1)*DEF_LEN);
+const isDefaultSubs=()=>subs.length===DEF_N&&subs.every((x,i)=>x.text==='subtitle '+(i+1)&&!x.text2&&x.start===i*DEF_LEN&&x.end===(i+1)*DEF_LEN);
 const r3=x=>Math.round(x*1000)/1000;
+const LANG_KEY='subtitleStudio.lang',LANG_LABEL={'EN':'EN','EN-VI':'EN-VI','VI':'VI'};
+let langMode='EN';   /* EN: chỉ subtitle 1 · EN-VI: cả hai · VI: chỉ subtitle 2 */
+try{const m=localStorage.getItem(LANG_KEY);if(LANG_LABEL[m])langMode=m}catch(e){}
+const langSuffix=()=>langMode==='VI'?'.vi':langMode==='EN-VI'?'.en-vi':'';
+function exportText(s,mode){
+  const a=(s.text||'').trim(),b=(s.text2||'').trim();
+  return mode==='VI'?b:mode==='EN-VI'?[a,b].filter(Boolean).join('\n'):a;
+}
 const multi=new Set();   /* các phụ đề đang được chọn hàng loạt (chỉ có tác dụng khi có từ 2 mục trở lên) */
 
 function time(t,ms=true){let n=Math.max(0,Math.round((Number(t)||0)*1000)),h=Math.floor(n/3600000);n%=3600000;let m=Math.floor(n/60000);n%=60000;let s=Math.floor(n/1000),z=n%1000;return String(h).padStart(2,'0')+':'+String(m).padStart(2,'0')+':'+String(s).padStart(2,'0')+(ms?'.'+String(z).padStart(3,'0'):'')}
@@ -256,12 +278,29 @@ function applyOverlayPos(){
   subOverlay.style.transform='translate3d('+Math.round(x)+'px,'+Math.round(c.y)+'px,0)';
 }
 
+const ov1=document.createElement('span'),ov2=document.createElement('span');
+ov1.className='ov1';ov2.className='ov2';subOverlay.append(ov1,ov2);
+function overlayParts(s){
+  const a=(s.text||'').trim(),b=(s.text2||'').trim();
+  if(langMode==='VI')return b?{a:'',b,solo:true}:null;
+  if(langMode==='EN-VI')return (a||b)?{a,b,solo:false}:null;
+  return a?{a,b:'',solo:false}:null;
+}
 function updateOverlay(){
   if(!duration||!v.src){subOverlay.style.display='none';return}
   const t=v.currentTime||0;
-  const active=subs.find(s=>s.text.trim()&&s.start!==null&&s.end!==null&&s.end>s.start&&t>=s.start&&t<s.end);
-  if(!active){subOverlay.style.display='none';return}
-  if(subOverlay.textContent!==active.text.trim())subOverlay.textContent=active.text.trim();
+  let parts=null;
+  for(const s of subs){
+    if(s.start!==null&&s.end!==null&&s.end>s.start&&t>=s.start&&t<s.end){parts=overlayParts(s);if(parts)break}
+  }
+  if(!parts){subOverlay.style.display='none';return}
+  const sig=parts.a+'\u0001'+parts.b+(parts.solo?'1':'0');
+  if(subOverlay._sig!==sig){
+    subOverlay._sig=sig;
+    ov1.textContent=parts.a;ov1.style.display=parts.a?'block':'none';
+    ov2.textContent=parts.b;ov2.style.display=parts.b?'block':'none';
+    ov2.classList.toggle('solo',parts.solo);
+  }
   if(subOverlay.style.display!=='block')subOverlay.style.display='block';
   applyOverlayPos();
 }
@@ -374,7 +413,7 @@ let srtNote='';
 const baseName=n=>n.replace(/\.[^./\\]+$/,'');
 const isSubFile=f=>/\.(srt|txt)$/i.test(f.name);
 const isVideoFile=f=>/^video\//.test(f.type)||/\.(mp4|m4v|mkv|webm|mov|avi|ts|3gp|flv|wmv|ogv)$/i.test(f.name);
-const hasSubContent=()=>!isDefaultSubs()&&subs.some(x=>x.text.trim()||x.start!==null||x.end!==null);
+const hasSubContent=()=>!isDefaultSubs()&&subs.some(x=>x.text.trim()||(x.text2||'').trim()||x.start!==null||x.end!==null);
 function findSiblingSrt(videoName,files){
   const b=baseName(videoName).toLowerCase();
   const c=files.filter(f=>isSubFile(f)&&!isVideoFile(f));
@@ -428,7 +467,7 @@ $('file').onchange=e=>{
   storeVideo(f,sig);
   autoLoadSrt(f,files,sig,switched);
 };
-v.onloadedmetadata=()=>{duration=v.duration||0;lastWsW=ws.clientWidth||0;['minus','plus','play','seek'].forEach(id=>$(id).disabled=false);document.querySelectorAll('.pick').forEach(b=>b.disabled=false);setStatus('Video đã sẵn sàng · Thời lượng '+time(duration,false)+(wasRestore?' · đã khôi phục video và vị trí phát lần trước':'')+(srtNote?' · '+srtNote:''));srtNote='';
+v.onloadedmetadata=()=>{duration=v.duration||0;lastWsW=ws.clientWidth||0;['play','seek'].forEach(id=>$(id).disabled=false);document.querySelectorAll('.pick').forEach(b=>b.disabled=false);setStatus('Video đã sẵn sàng · Thời lượng '+time(duration,false)+(wasRestore?' · đã khôi phục video và vị trí phát lần trước':'')+(srtNote?' · '+srtNote:''));srtNote='';
   if(restorePos>0){seek(Math.min(restorePos,Math.max(0,duration-.1)));restorePos=0}
   wasRestore=false;setZoom(zoom,duration?Math.min(1,(v.currentTime||0)/duration):0);syncUiForTime();makeWave()};
 v.onseeked=()=>{requestWaveDraw();syncUiForTime()};
@@ -448,8 +487,14 @@ $('play').onclick=()=>{
   }
   v.play();
 };
-$('minus').onclick=()=>{stopLoop();seek(v.currentTime-1)};$('plus').onclick=()=>{stopLoop();seek(v.currentTime+1)};
-$('seek').oninput=e=>{stopLoop();seek(+e.target.value/1000*duration)};
+function centerWaveOn(t){
+  if(!duration)return;
+  const total=waveStage.clientWidth,view=ws.clientWidth;
+  if(!total||total<=view+1)return;
+  ws.scrollLeft=Math.max(0,Math.min(total-view,t/duration*total-view/2));
+  requestWaveDraw();
+}
+$('seek').oninput=e=>{stopLoop();seek(+e.target.value/1000*duration);centerWaveOn(v.currentTime||0)};
 
 /* Vòng lặp khung hình mượt (60fps/refresh rate) cho seekbar, sóng âm và loop */
 (function smoothFrameLoop(nowMs){
@@ -506,7 +551,8 @@ function renderCueTrack(){
 
     const txtSpan=document.createElement('span');
     txtSpan.className='cue-text';
-    txtSpan.textContent=(s.text||'').replace(/\s*\n+\s*/g,' ').trim()||'(phụ đề)';
+    const cueLabel=langMode==='VI'?(s.text2||''):langMode==='EN-VI'?[s.text,s.text2].filter(x=>x&&x.trim()).join(' · '):(s.text||'');
+    txtSpan.textContent=cueLabel.replace(/\s*\n+\s*/g,' ').trim()||'(phụ đề)';
 
     el.addEventListener('pointerdown',e=>blockPointerDown(e,s));
 
@@ -546,14 +592,17 @@ function draw(){
   cx.lineWidth=Math.max(1.2, Math.min(2, k*1.2));
   cx.beginPath();
   if(peaks){
-    const step=totalPx/peaks.length;
+    const pd=(peaksDur>0&&duration>0)?peaksDur:duration;           /* độ dài thật của luồng âm thanh đã phân tích */
+    const step=(totalPx*(duration?pd/duration:1))/peaks.length;
     const i0=Math.max(0,Math.floor((scrollPx-2)/step)-1),i1=Math.min(peaks.length-1,Math.ceil((scrollPx+w+2)/step)+1);
     for(let i=i0;i<=i1;i++){
       let a=Math.max(2,peaks[i]*wh*.43);
-      let px=i*step-scrollPx;
+      let px=(i+.5)*step-scrollPx;
       cx.moveTo(px,mid-a);
       cx.lineTo(px,mid+a);
     }
+  }else if(duration){
+    cx.moveTo(0,mid);cx.lineTo(w,mid);      /* chưa có dữ liệu sóng âm thật: chỉ vẽ đường phẳng, không vẽ sóng giả */
   }else{
     for(let px=0;px<w;px+=8){
       const ap=px+scrollPx;
@@ -563,6 +612,10 @@ function draw(){
     }
   }
   cx.stroke();
+  if(!peaks&&duration&&waveMsg){
+    cx.fillStyle='#91a2b8';cx.font=Math.round(12*k)+'px system-ui,sans-serif';cx.textAlign='center';
+    cx.fillText(waveMsg,w/2,mid-10*k);cx.textAlign='left';
+  }
 
   [[sel&&sel.start,'#35c98b'],[sel&&sel.end,'#ffb454'],[v.currentTime,'#4ba3ff']].forEach(([t,c])=>{
     if(t===null||t===undefined||t===false)return;
@@ -583,24 +636,36 @@ function draw(){
 }
 
 async function makeWave(){
-  peaks=null;requestWaveDraw();
+  peaks=null;peaksDur=0;waveMsg='Đang phân tích âm thanh…';requestWaveDraw();
+  const myUrl=url;
   try{
     let C=window.AudioContext||window.webkitAudioContext;
-    if(!C)return;
-    let ac=new C(),buf=await fetch(url).then(r=>r.arrayBuffer()),audio=await ac.decodeAudioData(buf),data=audio.getChannelData(0);
-    let count=Math.max(8000,Math.min(400000,Math.round((audio.duration||duration||0)*200))),block=Math.max(1,Math.floor(data.length/count));
-    peaks=[];
-    let stride=Math.max(1,Math.floor(block/24));
+    if(!C){waveMsg='Trình duyệt không hỗ trợ phân tích sóng âm';requestWaveDraw();return}
+    let ac=new C(),buf=await fetch(url).then(r=>r.arrayBuffer()),audio=await ac.decodeAudioData(buf);
+    buf=null;
+    if(url!==myUrl){try{ac.close()}catch(e){}return}          /* đã đổi sang video khác trong lúc phân tích */
+    const len=audio.length,ch=Math.min(2,audio.numberOfChannels||1),chans=[];
+    for(let c=0;c<ch;c++)chans.push(audio.getChannelData(c));
+    const dur=audio.duration||(len/audio.sampleRate)||duration;
+    const count=Math.max(8000,Math.min(400000,Math.round(dur*200)));
+    const out=new Float32Array(count);
     for(let i=0;i<count;i++){
-      let max=0,from=i*block,to=Math.min(data.length,from+block);
-      for(let j=from;j<to;j+=stride)max=Math.max(max,Math.abs(data[j]));
-      peaks.push(max);
+      /* mỗi đỉnh phủ đúng [i, i+1) / count của toàn bộ đoạn âm thanh → không bị lệch dần ở cuối video dài */
+      const from=Math.floor(i*len/count);let to=Math.floor((i+1)*len/count);if(to<=from)to=from+1;
+      const stride=Math.max(1,Math.floor((to-from)/24));
+      let max=0;
+      for(let c=0;c<ch;c++){const d=chans[c];for(let j=from;j<to&&j<len;j+=stride){const a=Math.abs(d[j]);if(a>max)max=a}}
+      out[i]=max;
     }
-    await ac.close();
+    try{await ac.close()}catch(e){}
+    if(url!==myUrl)return;
+    peaks=out;peaksDur=dur;waveMsg='';
     requestWaveDraw();
     setStatus('Video đã sẵn sàng · Đã phân tích biểu đồ âm thanh (hỗ trợ zoom 15x)');
   }catch(e){
-    setStatus('Video đã sẵn sàng · Không thể phân tích âm thanh định dạng này; vẫn có thể tua video bình thường.');
+    if(url!==myUrl)return;
+    waveMsg='Không phân tích được sóng âm của video này (file quá lớn hoặc định dạng không hỗ trợ)';
+    setStatus('Video đã sẵn sàng · Không thể phân tích âm thanh (file quá lớn hoặc định dạng không hỗ trợ); vẫn có thể tua và gõ phụ đề bình thường.');
     requestWaveDraw();
   }
 }
@@ -612,7 +677,7 @@ function save(now){
   clearTimeout(saveTimer);
   const run=()=>{
     try{
-      localStorage.setItem(STORE,JSON.stringify({v:1,video:videoSig,drill,overlayPos,pos:restorePos||v.currentTime||0,subs:subs.map(({text,start,end})=>({text,start,end})),savedAt:Date.now()}));
+      localStorage.setItem(STORE,JSON.stringify({v:1,video:videoSig,drill,overlayPos,pos:restorePos||v.currentTime||0,subs:subs.map(({text,text2,start,end})=>({text,text2,start,end})),savedAt:Date.now()}));
       storeOK=true;
     }catch(e){storeOK=false}
     $('saved').textContent=storeOK?'Đã lưu tự động':'⚠ Không lưu được';
@@ -637,7 +702,7 @@ function loadStore(){
       drill:!!j.drill,
       overlayPos:op,
       pos:(typeof j.pos==='number'&&isFinite(j.pos)&&j.pos>0)?j.pos:0,
-      subs:j.subs.map(o=>({text:typeof o.text==='string'?o.text:'',start:num(o.start),end:num(o.end)}))
+      subs:j.subs.map(o=>({text:typeof o.text==='string'?o.text:'',text2:typeof o.text2==='string'?o.text2:'',start:num(o.start),end:num(o.end)}))
     };
   }catch(e){return null}
 }
@@ -670,7 +735,7 @@ const sameVideo=(a,b)=>a&&b&&a.name===b.name&&a.size===b.size;
 function attachVideo(blob,label){
   if(url)URL.revokeObjectURL(url);
   url=URL.createObjectURL(blob);v.src=url;v.style.display='block';$('placeholder').style.display='none';$('filename').textContent=label;
-  duration=0;peaks=null;loopId=null;setZoom(1);updateOverlay();
+  duration=0;peaks=null;peaksDur=0;waveMsg='';loopId=null;setZoom(1);updateOverlay();
 }
 async function storeVideo(f,sig){
   const label=t=>{if(sameVideo(videoSig,sig))$('filename').textContent=f.name+' · '+t};
@@ -688,7 +753,7 @@ async function storeVideo(f,sig){
 
 /* ===== Hoàn tác ===== */
 function snapshot(){
-  undoSnap=subs.map(({text,start,end})=>({text,start,end}));
+  undoSnap=subs.map(({text,text2,start,end})=>({text,text2,start,end}));
   $('undoBtn').disabled=false;
 }
 $('undoBtn').onclick=()=>{
@@ -717,7 +782,9 @@ function parseSrt(txt){
     const lines=block.split('\n'),i=lines.findIndex(l=>TC.test(l));
     if(i<0)return;
     const m=lines[i].match(TC);
-    out.push({text:lines.slice(i+1).join('\n').trim(),start:sec(m[1],m[2],m[3],m[4]),end:sec(m[5],m[6],m[7],m[8])});
+    const tl=lines.slice(i+1).map(x=>x.trim()).filter(Boolean);
+    /* dòng thứ nhất → Subtitle 1 (EN); từ dòng thứ hai trở đi → Subtitle 2 (VI) */
+    out.push({text:tl[0]||'',text2:tl.slice(1).join('\n'),start:sec(m[1],m[2],m[3],m[4]),end:sec(m[5],m[6],m[7],m[8])});
   });
   return out;
 }
@@ -733,7 +800,7 @@ function applySrtText(txt,name,opt={}){
   const sorted=[...cues].sort((a,b)=>a.start-b.start);
   let overlap=0,bad=cues.filter(c=>c.end<=c.start).length;
   for(let i=1;i<sorted.length;i++)if(sorted[i].start<sorted[i-1].end-.0005)overlap++;
-  let msg='Đã nạp '+cues.length+' phụ đề từ "'+name+'".'+(canUndo?' Có thể bấm ↶ Hoàn tác để quay lại danh sách trước.':'');
+  let msg='Đã nạp '+cues.length+' phụ đề từ "'+name+'".'+(cues.some(c=>c.text2)?' Dòng thứ nhất vào Subtitle 1, dòng thứ hai vào Subtitle 2.':'')+(canUndo?' Có thể bấm ↶ Hoàn tác để quay lại danh sách trước.':'');
   if(overlap)msg+=' Lưu ý: có '+overlap+' chỗ chồng lấn thời gian cần chỉnh lại.';
   if(bad)msg+=' '+bad+' dòng có thời gian kết thúc không lớn hơn bắt đầu.';
   return {ok:true,msg};
@@ -786,7 +853,7 @@ function drillAt(t){
 
 /* ===== Danh sách phụ đề ===== */
 const clampT=t=>duration?Math.min(duration,Math.max(0,t)):Math.max(0,t);
-const isValid=s=>s.text.trim()&&s.start!==null&&s.end!==null&&s.end>s.start;
+const isValid=s=>!!exportText(s,langMode)&&s.start!==null&&s.end!==null&&s.end>s.start;   /* hợp lệ để xuất theo chế độ EN / EN-VI / VI hiện tại */
 
 const INS_LEN=1;
 function canInsertAfter(s){return !!s&&s.end!==null&&isFinite(s.end)}
@@ -825,7 +892,12 @@ function startLoop(s,keepPos){
   setStatus('Đang phát lặp dòng này. Kéo vạch xanh/cam trên biểu đồ để chỉnh thời gian trực tiếp; nhấn ❚❚ để dừng.');
 }
 function renumber(){
-  [...list.querySelectorAll('.row')].forEach((el,i)=>el.querySelector('.num').textContent='#'+(i+1));
+  [...list.querySelectorAll('.row')].forEach((el,i)=>{
+    el.querySelector('.num').textContent='#'+(i+1);
+    const t1=el.querySelector('textarea.t1'),t2=el.querySelector('textarea.t2');
+    if(t1)t1.placeholder='subtitle #'+(i+1);
+    if(t2)t2.placeholder='subtitle #'+(i+1)+' (bản dịch)';
+  });
 }
 function updateState(){
   let n=subs.filter(isValid).length;
@@ -923,7 +995,7 @@ function buildRow(s){
   d.className='row'+(selected===s.id?' sel':'')+(multi.size>1&&multi.has(s.id)?' msel':'');d.dataset.id=s.id;
   d.innerHTML=
    '<div class="lead"><span class="grip" title="Kéo để sắp xếp thứ tự">⠿</span><span class="num"></span></div>'+
-   '<textarea placeholder="Nhập nội dung phụ đề..."></textarea>'+
+   '<div class="txtcol"><textarea class="t1" rows="1" placeholder="subtitle #"></textarea><textarea class="t2" rows="1" placeholder="subtitle # (bản dịch)"></textarea></div>'+
    '<div class="tcol">'+
      '<div class="tin s"><input data-k="start" inputmode="decimal" spellcheck="false" placeholder="bắt đầu" title="Thời gian bắt đầu"><button type="button" class="pick green" data-k="start" title="Lấy mốc BẮT ĐẦU theo vị trí video hiện tại">⏱</button></div>'+
      '<div class="tin e"><input data-k="end" inputmode="decimal" spellcheck="false" placeholder="kết thúc" title="Thời gian kết thúc"><button type="button" class="pick endb" data-k="end" title="Lấy mốc KẾT THÚC theo vị trí video hiện tại">⏱</button></div>'+
@@ -944,6 +1016,9 @@ function buildRow(s){
   const ta=d.querySelector('textarea');
   ta.value=s.text;
   ta.addEventListener('input',()=>{s.text=ta.value;updateState();requestWaveDraw()});
+  const ta2=d.querySelector('textarea.t2');
+  ta2.value=s.text2||'';
+  ta2.addEventListener('input',()=>{s.text2=ta2.value;updateState();requestWaveDraw()});
 
   d.querySelectorAll('input[data-k]').forEach(inp=>{
     const k=inp.dataset.k;
@@ -1044,7 +1119,7 @@ function askConfirm({title,message,okText='Đồng ý',cancelText='Hủy',danger
 
 $('clear').onclick=async()=>{
   if(!subs.length)return;
-  const n=subs.filter(x=>x.text.trim()||x.start!==null||x.end!==null).length;
+  const n=subs.filter(x=>x.text.trim()||(x.text2||'').trim()||x.start!==null||x.end!==null).length;
   const ok=await askConfirm({
     title:'Xóa tất cả phụ đề?',
     message:(n?'Toàn bộ '+n+' dòng phụ đề đang biên tập sẽ bị xóa':'Danh sách phụ đề sẽ bị xóa')+' và quay về 5 dòng mặc định (subtitle 1–5).\nSau khi xóa, bạn vẫn có thể bấm “↶ Hoàn tác” để lấy lại.',
@@ -1107,16 +1182,16 @@ function startDrag(e,row){
 function getSrtFileName(){
   const rawName=(videoSig&&videoSig.name)||($('filename').textContent||'').split(' · ')[0]||'';
   const clean=rawName.trim();
-  if(!clean||clean==='Chưa chọn video')return 'phu-de.srt';
+  if(!clean||clean==='Chưa chọn video')return 'phu-de'+langSuffix()+'.srt';
   const base=clean.replace(/\.[^./\\]+$/,'').trim()||clean;
-  return base+'.srt';
+  return base+langSuffix()+'.srt';
 }
 async function exportSrt(){
   let ok=subs.filter(isValid);
   if(!ok.length)return;
-  let skipped=subs.filter(s=>(s.text.trim()||s.start!==null||s.end!==null)&&!isValid(s)).length;
+  let skipped=subs.filter(s=>(s.text.trim()||(s.text2||'').trim()||s.start!==null||s.end!==null)&&!isValid(s)).length;
   let ordered=ok.every((s,i)=>i===0||s.start>=ok[i-1].start);
-  let content=ok.map((s,i)=>(i+1)+'\r\n'+time(s.start).replace('.',',')+' --> '+time(s.end).replace('.',',')+'\r\n'+s.text.trim()+'\r\n').join('\r\n');
+  let content=ok.map((s,i)=>(i+1)+'\r\n'+time(s.start).replace('.',',')+' --> '+time(s.end).replace('.',',')+'\r\n'+exportText(s,langMode).replace(/\r?\n/g,'\r\n')+'\r\n').join('\r\n');
   let blob=new Blob(['\uFEFF'+content],{type:'text/plain;charset=utf-8'});
   const outName=getSrtFileName();
   let savedName=outName,viaPicker=false;
@@ -1135,7 +1210,7 @@ async function exportSrt(){
     const a=document.createElement('a');
     a.href=URL.createObjectURL(blob);a.download=outName;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
   }
-  let msg='Đã xuất '+ok.length+' phụ đề ('+savedName+').';
+  let msg='Đã xuất '+ok.length+' phụ đề ['+langMode+'] ('+savedName+').';
   if(!viaPicker)msg+=' Trình duyệt này không hỗ trợ chọn nơi lưu từ trang web; file được tải xuống thư mục mặc định (bật "Hỏi nơi lưu từng file" trong cài đặt tải xuống của trình duyệt để được chọn).';
   if(skipped)msg+=' Bỏ qua '+skipped+' dòng chưa đủ nội dung hoặc thời gian hợp lệ.';
   if(!ordered)msg+=' Lưu ý: thứ tự chưa theo thời gian, hãy dùng nút “Sắp theo thời gian” nếu cần.';
@@ -1223,7 +1298,7 @@ const saved=loadStore();
 if(saved){
   videoSig=saved.video;subs=saved.subs.map(newSub);setDrill(saved.drill);
   overlayPos=saved.overlayPos;
-  const n=subs.filter(x=>x.text.trim()||x.start!==null||x.end!==null).length;
+  const n=subs.filter(x=>x.text.trim()||(x.text2||'').trim()||x.start!==null||x.end!==null).length;
   if(!n)subs=blankSubs();
   restorePos=saved.pos;
   if(n)setStatus('Đã khôi phục '+n+' phụ đề đã lưu'+(videoSig?' của video "'+videoSig.name+'". Đang nạp lại video đã lưu...':'.'));
@@ -1472,6 +1547,18 @@ document.addEventListener('keydown',e=>{
     multi.clear();syncMulti();requestWaveDraw();setStatus('Đã bỏ chọn hàng loạt.');
   }
 });
+
+
+/* ===== Nút chuyển ngôn ngữ phụ đề: EN → EN-VI → VI ===== */
+$('langBtn').textContent=LANG_LABEL[langMode];
+$('langBtn').onclick=()=>{
+  langMode=langMode==='EN'?'EN-VI':langMode==='EN-VI'?'VI':'EN';
+  $('langBtn').textContent=LANG_LABEL[langMode];
+  try{localStorage.setItem(LANG_KEY,langMode)}catch(e){}
+  subOverlay._sig=null;
+  updateState();requestWaveDraw();
+  setStatus('Đang hiển thị '+(langMode==='EN'?'subtitle 1 (EN)':langMode==='VI'?'subtitle 2 (VI)':'cả hai (EN-VI)')+' trong khung video. File .srt khi xuất cũng theo lựa chọn này.');
+};
 
 /* ===== Kéo đường biên để đổi kích thước 2 phần ===== */
 (function initSplitter(){
