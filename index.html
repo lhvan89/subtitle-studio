@@ -30,6 +30,8 @@ body.resizing video,body.resizing canvas{pointer-events:none}
 .seekrow input[type=range]{display:block;width:100%;min-width:0;margin:0;height:18px;flex:none}
 .controls #langBtn{margin-left:auto;flex:none;background:#fff;color:#0b0f14;border-color:#fff;font-weight:800;letter-spacing:.3px;min-width:64px}
 .controls #langBtn:hover{background:#e9eef5;border-color:#e9eef5}
+.controls #langBtn.off{background:#27374b;color:#9fb0c6;border-color:#3a4c63}
+.controls #langBtn.off:hover{background:#31455d}
 .sub-overlay .ov1,.sub-overlay .ov2{display:block}
 .sub-overlay .ov2{color:#ffd54a;font-size:.78em;font-weight:600;line-height:1.3;margin-top:3px}
 .sub-overlay .ov2.solo{font-size:1em;margin-top:0}
@@ -81,19 +83,21 @@ canvas{display:block;width:100%;height:160px;background:#0b1420;cursor:crosshair
 .row textarea{display:block;width:100%;min-width:0;min-height:62px;height:100%;resize:none;background:#0c1420;border:1px solid var(--line);border-radius:7px;padding:6px 8px;color:var(--txt);font:13px/1.35 system-ui,-apple-system,Segoe UI,sans-serif;outline:none}
 .row textarea:focus{border-color:var(--blue)}
 .row .txtcol{display:flex;flex-direction:column;gap:4px;min-width:0}
-.row .txtcol textarea{flex:1 1 0;height:auto;min-height:45px;padding:4px 8px}
-.row .txtcol textarea.t1{min-height:45px}
+.row .txtcol{justify-content:center}
+.row .txtcol textarea{flex:none;height:auto;min-height:30px;padding:4px 8px;overflow:hidden;resize:none}
+.row .txtcol textarea.t2{min-height:27px}
 .row textarea.t2{color:#ffd54a;font-size:11.5px;border-color:#4d4420}
 .row textarea.t2:focus{border-color:#ffd54a}
 .row textarea.t2::placeholder{color:#8f7f3a}
 .tcol,.acol{display:flex;flex-direction:column;gap:5px;justify-content:center}
 .tin{display:flex;gap:4px}
-.tin input{width:100px;min-width:0;height:28px;background:#0d1622;border:1px solid var(--line);border-radius:6px;color:var(--txt);padding:0 6px;font:12px/1 system-ui,sans-serif;font-variant-numeric:tabular-nums;outline:none}
+.tin input{display:none;width:100px;min-width:0;height:28px;background:#0d1622;border:1px solid var(--line);border-radius:6px;color:var(--txt);padding:0 6px;font:12px/1 system-ui,sans-serif;font-variant-numeric:tabular-nums;outline:none}
 .tin.s input{border-left:3px solid var(--green)}.tin.e input{border-left:3px solid var(--orange)}
 .tin input:focus{border-color:var(--blue)}.tin input.bad{border-color:var(--red)}
 .tin input::placeholder{color:#5d6f86;font-size:11px}
 .iconbtn,.tin .pick{width:28px;height:28px;padding:0;font-size:12px;border-radius:6px;flex:none;display:grid;place-items:center}
 .pick.endb{background:#7a4b0f;border-color:#7a4b0f}
+.tin input.bad+.pick{border-color:var(--red);box-shadow:0 0 0 2px rgba(255,90,80,.4)}   /* ô giờ đã ẩn: báo lỗi giờ kết thúc bằng viền đỏ ở nút */
 .toggle.on{background:#176fbd;border-color:#176fbd}
 .smallbtn{height:26px;padding:0 9px;font-size:12px;border-radius:6px}
 .iconbtn.jump.looping{background:#176fbd;border-color:#176fbd}
@@ -124,6 +128,11 @@ body.dragging-active{user-select:none;-webkit-user-select:none;cursor:grabbing}
 .cfm-box{width:100%;max-width:420px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px 22px 18px;box-shadow:0 22px 70px rgba(0,0,0,.6);animation:cfmPop .16s ease-out}
 .cfm-box h3{margin:0 0 8px;font-size:17px;line-height:1.3}
 .cfm-box p{margin:0 0 18px;color:var(--muted);line-height:1.55;font-size:14px;white-space:pre-line}
+.cfg-row{display:grid;gap:5px;margin-bottom:12px;font-size:13px;color:var(--muted)}
+.cfg-row input{height:34px;background:#0d1622;border:1px solid var(--line);border-radius:8px;color:var(--txt);padding:0 10px;font:14px system-ui,sans-serif;outline:none}
+.cfg-row input:focus{border-color:var(--blue)}
+.cfg-prev{font-size:12px;color:var(--muted);margin:2px 0 16px}.cfg-prev b{color:#fff;font-weight:700}
+.controls #langCfgBtn{flex:none;min-width:40px;padding:0 9px;font-size:22px;line-height:1}
 .cfm-actions{display:flex;gap:8px;justify-content:flex-end}
 .cfm-actions button{min-width:92px}
 .cfm-actions button:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
@@ -155,7 +164,8 @@ body.dragging-active{user-select:none;-webkit-user-select:none;cursor:grabbing}
    <button id="play" class="primary" disabled>▶ Phát</button>
    <button id="drill" class="toggle" type="button" aria-pressed="false" title="Drill: tự động phát lặp một phụ đề khi bạn bấm vào dòng phụ đề hoặc vùng phụ đề trên biểu đồ âm thanh">🔁 Drill: Tắt</button>
    <span class="clock" id="clock">00:00:00.000</span>
-   <button id="langBtn" type="button" title="Chọn phụ đề hiển thị trong khung video (và khi xuất file .srt): EN (subtitle 1) → EN-VI (cả hai) → VI (subtitle 2)">EN</button>
+   <button id="langBtn" type="button" title="Chọn phụ đề hiển thị trong khung video (và khi xuất file .srt): EN (subtitle 1) → EN-VI (cả hai) → VI (subtitle 2) → OFF (ẩn phụ đề trong khung video)">EN</button>
+   <button id="langCfgBtn" type="button" title="Cài đặt tên ngôn ngữ hiển thị trên nút chuyển phụ đề (ví dụ: EN, CN, VI, Pinyin)" aria-label="Cài đặt tên ngôn ngữ">⚙</button>
   </div>
   <div class="wavebox">
    <div class="wavehead">
@@ -190,6 +200,16 @@ body.dragging-active{user-select:none;-webkit-user-select:none;cursor:grabbing}
  </aside>
 </main>
 <div class="yt-tip" id="ytTip" role="tooltip"></div>
+<div class="cfm-backdrop" id="langCfgBox" hidden>
+ <div class="cfm-box" role="dialog" aria-modal="true" aria-labelledby="langCfgTitle">
+  <h3 id="langCfgTitle">Cài đặt tên ngôn ngữ</h3>
+  <p>Tên này hiển thị trên nút chuyển phụ đề bên dưới video (vd EN, EN-VI, VI)</p>
+  <label class="cfg-row"><span>Ngôn ngữ 1</span><input id="langName1" maxlength="12" placeholder="EN, CN, ..." autocomplete="off" spellcheck="false"></label>
+  <label class="cfg-row"><span>Ngôn ngữ 2</span><input id="langName2" maxlength="12" placeholder="VI, Pinyin, ..." autocomplete="off" spellcheck="false"></label>
+  <div class="cfg-prev">Nút sẽ hiển thị: <b id="langPrev"></b></div>
+  <div class="cfm-actions"><button type="button" id="langReset" style="margin-right:auto">Mặc định</button><button type="button" id="langCancel">Hủy</button><button type="button" id="langSave" class="cfm-ok">Lưu</button></div>
+ </div>
+</div>
 <div class="cfm-backdrop" id="cfm" hidden>
  <div class="cfm-box" role="alertdialog" aria-modal="true" aria-labelledby="cfmTitle" aria-describedby="cfmMsg">
   <h3 id="cfmTitle"></h3>
@@ -208,10 +228,20 @@ const DEF_N=5,DEF_LEN=5;
 const blankSubs=()=>Array.from({length:DEF_N},(_,i)=>newSub({text:'subtitle '+(i+1),start:i*DEF_LEN,end:(i+1)*DEF_LEN}));
 const isDefaultSubs=()=>subs.length===DEF_N&&subs.every((x,i)=>x.text==='subtitle '+(i+1)&&!x.text2&&x.start===i*DEF_LEN&&x.end===(i+1)*DEF_LEN);
 const r3=x=>Math.round(x*1000)/1000;
-const LANG_KEY='subtitleStudio.lang',LANG_LABEL={'EN':'EN','EN-VI':'EN-VI','VI':'VI'};
-let langMode='EN';   /* EN: chỉ subtitle 1 · EN-VI: cả hai · VI: chỉ subtitle 2 */
+const LANG_KEY='subtitleStudio.lang',LANG_LABEL={'EN':'EN','EN-VI':'EN-VI','VI':'VI','OFF':'OFF'};
+let langMode='EN';   /* EN: chỉ subtitle 1 · EN-VI: cả hai · VI: chỉ subtitle 2 · OFF: ẩn phụ đề trong khung video */
 try{const m=localStorage.getItem(LANG_KEY);if(LANG_LABEL[m])langMode=m}catch(e){}
-const langSuffix=()=>langMode==='VI'?'.vi':langMode==='EN-VI'?'.en-vi':'';
+const NAMES_KEY='subtitleStudio.langNames',DEF_NAMES={a:'EN',b:'VI'};
+let langNames={a:DEF_NAMES.a,b:DEF_NAMES.b};   /* tên hiển thị của Ngôn ngữ 1 / Ngôn ngữ 2 */
+try{
+  const j=JSON.parse(localStorage.getItem(NAMES_KEY)||'null');
+  if(j&&typeof j.a==='string'&&j.a.trim())langNames.a=j.a.trim().slice(0,12);
+  if(j&&typeof j.b==='string'&&j.b.trim())langNames.b=j.b.trim().slice(0,12);
+}catch(e){}
+const langLabel=m=>m==='EN'?langNames.a:m==='VI'?langNames.b:m==='EN-VI'?langNames.a+'-'+langNames.b:'OFF';
+const nameSlug=n=>n.toLowerCase().replace(/[\\/:*?"<>|\s]+/g,'-').replace(/^-+|-+$/g,'')||'x';
+const outMode=()=>langMode==='OFF'?'EN-VI':langMode;   /* OFF chỉ ẩn trong khung video; khi xuất .srt vẫn xuất đủ cả hai */
+const langSuffix=()=>outMode()==='VI'?'.'+nameSlug(langNames.b):outMode()==='EN-VI'?'.'+nameSlug(langNames.a)+'-'+nameSlug(langNames.b):'';
 function exportText(s,mode){
   const a=(s.text||'').trim(),b=(s.text2||'').trim();
   return mode==='VI'?b:mode==='EN-VI'?[a,b].filter(Boolean).join('\n'):a;
@@ -282,6 +312,7 @@ const ov1=document.createElement('span'),ov2=document.createElement('span');
 ov1.className='ov1';ov2.className='ov2';subOverlay.append(ov1,ov2);
 function overlayParts(s){
   const a=(s.text||'').trim(),b=(s.text2||'').trim();
+  if(langMode==='OFF')return null;
   if(langMode==='VI')return b?{a:'',b,solo:true}:null;
   if(langMode==='EN-VI')return (a||b)?{a,b,solo:false}:null;
   return a?{a,b:'',solo:false}:null;
@@ -551,7 +582,7 @@ function renderCueTrack(){
 
     const txtSpan=document.createElement('span');
     txtSpan.className='cue-text';
-    const cueLabel=langMode==='VI'?(s.text2||''):langMode==='EN-VI'?[s.text,s.text2].filter(x=>x&&x.trim()).join(' · '):(s.text||'');
+    const cueLabel=langMode==='VI'?(s.text2||''):(langMode==='EN-VI'||langMode==='OFF')?[s.text,s.text2].filter(x=>x&&x.trim()).join(' · '):(s.text||'');
     txtSpan.textContent=cueLabel.replace(/\s*\n+\s*/g,' ').trim()||'(phụ đề)';
 
     el.addEventListener('pointerdown',e=>blockPointerDown(e,s));
@@ -853,7 +884,7 @@ function drillAt(t){
 
 /* ===== Danh sách phụ đề ===== */
 const clampT=t=>duration?Math.min(duration,Math.max(0,t)):Math.max(0,t);
-const isValid=s=>!!exportText(s,langMode)&&s.start!==null&&s.end!==null&&s.end>s.start;   /* hợp lệ để xuất theo chế độ EN / EN-VI / VI hiện tại */
+const isValid=s=>!!exportText(s,outMode())&&s.start!==null&&s.end!==null&&s.end>s.start;   /* hợp lệ để xuất theo chế độ EN / EN-VI / VI hiện tại */
 
 const INS_LEN=1;
 function canInsertAfter(s){return !!s&&s.end!==null&&isFinite(s.end)}
@@ -877,9 +908,6 @@ function markPlaying(){
   subs.forEach(s=>{
     let el=rowEls.get(s.id);if(!el)return;
     el.classList.toggle('playing',s.start!==null&&s.end!==null&&t>=s.start&&t<s.end);
-    let on=s.id===loopId&&!v.paused,b=el.querySelector('.jump');
-    b.classList.toggle('looping',on);b.textContent=on?'❚❚':'▶';
-    b.title=on?'Dừng phát lặp':'Phát lặp dòng này (từ bắt đầu đến kết thúc)';
   });
 }
 function stopLoop(){if(loopId!==null){loopId=null;markPlaying()}}
@@ -891,12 +919,22 @@ function startLoop(s,keepPos){
   v.play();markPlaying();
   setStatus('Đang phát lặp dòng này. Kéo vạch xanh/cam trên biểu đồ để chỉnh thời gian trực tiếp; nhấn ❚❚ để dừng.');
 }
+function growTa(t){
+  t.style.height='auto';
+  t.style.height=(t.scrollHeight+t.offsetHeight-t.clientHeight)+'px';
+}
+function autoGrowAll(){   /* đo hàng loạt (1 lần reflow) rồi mới gán chiều cao */
+  const tas=[...list.querySelectorAll('.txtcol textarea')];
+  tas.forEach(t=>{t.style.height='auto'});
+  const hs=tas.map(t=>t.scrollHeight+t.offsetHeight-t.clientHeight);
+  tas.forEach((t,i)=>{t.style.height=hs[i]+'px'});
+}
 function renumber(){
   [...list.querySelectorAll('.row')].forEach((el,i)=>{
     el.querySelector('.num').textContent='#'+(i+1);
     const t1=el.querySelector('textarea.t1'),t2=el.querySelector('textarea.t2');
     if(t1)t1.placeholder='subtitle #'+(i+1);
-    if(t2)t2.placeholder='subtitle #'+(i+1)+' (bản dịch)';
+    if(t2)t2.placeholder='subtitle #'+(i+1)+' (phiên âm / bản dịch)';
   });
 }
 function updateState(){
@@ -995,14 +1033,13 @@ function buildRow(s){
   d.className='row'+(selected===s.id?' sel':'')+(multi.size>1&&multi.has(s.id)?' msel':'');d.dataset.id=s.id;
   d.innerHTML=
    '<div class="lead"><span class="grip" title="Kéo để sắp xếp thứ tự">⠿</span><span class="num"></span></div>'+
-   '<div class="txtcol"><textarea class="t1" rows="1" placeholder="subtitle #"></textarea><textarea class="t2" rows="1" placeholder="subtitle # (bản dịch)"></textarea></div>'+
+   '<div class="txtcol"><textarea class="t1" rows="1" placeholder="subtitle #"></textarea><textarea class="t2" rows="1" placeholder="subtitle # (phiên âm / bản dịch)"></textarea></div>'+
    '<div class="tcol">'+
      '<div class="tin s"><input data-k="start" inputmode="decimal" spellcheck="false" placeholder="bắt đầu" title="Thời gian bắt đầu"><button type="button" class="pick green" data-k="start" title="Lấy mốc BẮT ĐẦU theo vị trí video hiện tại">⏱</button></div>'+
      '<div class="tin e"><input data-k="end" inputmode="decimal" spellcheck="false" placeholder="kết thúc" title="Thời gian kết thúc"><button type="button" class="pick endb" data-k="end" title="Lấy mốc KẾT THÚC theo vị trí video hiện tại">⏱</button></div>'+
    '</div>'+
    '<div class="acol">'+
-     '<button type="button" class="iconbtn jump" title="Tua video đến thời gian bắt đầu">▶</button>'+
-     '<button type="button" class="iconbtn del" title="Xóa dòng phụ đề này">✕</button>'+
+     '<button type="button" class="iconbtn del" title="Xóa dòng phụ đề này">🗑️</button>'+
    '</div>'+
    '<button type="button" class="ins-plus" aria-label="Chèn phụ đề mới (1 giây) phía dưới dòng này" title="Chèn phụ đề mới dài 1 giây ngay sau dòng này">+</button>';
 
@@ -1015,10 +1052,10 @@ function buildRow(s){
 
   const ta=d.querySelector('textarea');
   ta.value=s.text;
-  ta.addEventListener('input',()=>{s.text=ta.value;updateState();requestWaveDraw()});
+  ta.addEventListener('input',()=>{s.text=ta.value;growTa(ta);updateState();requestWaveDraw()});
   const ta2=d.querySelector('textarea.t2');
   ta2.value=s.text2||'';
-  ta2.addEventListener('input',()=>{s.text2=ta2.value;updateState();requestWaveDraw()});
+  ta2.addEventListener('input',()=>{s.text2=ta2.value;growTa(ta2);updateState();requestWaveDraw()});
 
   d.querySelectorAll('input[data-k]').forEach(inp=>{
     const k=inp.dataset.k;
@@ -1039,8 +1076,11 @@ function buildRow(s){
   d.querySelectorAll('.pick').forEach(b=>{
     b.disabled=!duration;
     b.onclick=()=>{if(!duration)return;select(s.id);setT(s,b.dataset.k,v.currentTime)};
+    b.addEventListener('mouseenter',()=>{    /* ô giờ đã ẩn nên cho xem giá trị hiện tại qua tooltip */
+      const inp=d.querySelector('input[data-k="'+b.dataset.k+'"]');
+      b.title=(b.dataset.k==='start'?'Lấy mốc BẮT ĐẦU':'Lấy mốc KẾT THÚC')+' theo vị trí video hiện tại'+(inp&&inp.value?' (hiện tại: '+inp.value+')':' (chưa đặt)');
+    });
   });
-  d.querySelector('.jump').onclick=()=>{if(loopId===s.id&&!v.paused){stopLoop();v.pause()}else startLoop(s)};
   d.querySelector('.del').onclick=()=>{
     snapshot();
     subs=subs.filter(x=>x.id!==s.id);
@@ -1064,6 +1104,7 @@ function render(){
   }else{
     subs.forEach(s=>list.appendChild(buildRow(s)));
     renumber();
+    autoGrowAll();
   }
   updateState();markPlaying();
 }
@@ -1191,7 +1232,7 @@ async function exportSrt(){
   if(!ok.length)return;
   let skipped=subs.filter(s=>(s.text.trim()||(s.text2||'').trim()||s.start!==null||s.end!==null)&&!isValid(s)).length;
   let ordered=ok.every((s,i)=>i===0||s.start>=ok[i-1].start);
-  let content=ok.map((s,i)=>(i+1)+'\r\n'+time(s.start).replace('.',',')+' --> '+time(s.end).replace('.',',')+'\r\n'+exportText(s,langMode).replace(/\r?\n/g,'\r\n')+'\r\n').join('\r\n');
+  let content=ok.map((s,i)=>(i+1)+'\r\n'+time(s.start).replace('.',',')+' --> '+time(s.end).replace('.',',')+'\r\n'+exportText(s,outMode()).replace(/\r?\n/g,'\r\n')+'\r\n').join('\r\n');
   let blob=new Blob(['\uFEFF'+content],{type:'text/plain;charset=utf-8'});
   const outName=getSrtFileName();
   let savedName=outName,viaPicker=false;
@@ -1210,7 +1251,7 @@ async function exportSrt(){
     const a=document.createElement('a');
     a.href=URL.createObjectURL(blob);a.download=outName;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
   }
-  let msg='Đã xuất '+ok.length+' phụ đề ['+langMode+'] ('+savedName+').';
+  let msg='Đã xuất '+ok.length+' phụ đề ['+langLabel(outMode())+'] ('+savedName+').';
   if(!viaPicker)msg+=' Trình duyệt này không hỗ trợ chọn nơi lưu từ trang web; file được tải xuống thư mục mặc định (bật "Hỏi nơi lưu từng file" trong cài đặt tải xuống của trình duyệt để được chọn).';
   if(skipped)msg+=' Bỏ qua '+skipped+' dòng chưa đủ nội dung hoặc thời gian hợp lệ.';
   if(!ordered)msg+=' Lưu ý: thứ tự chưa theo thời gian, hãy dùng nút “Sắp theo thời gian” nếu cần.';
@@ -1549,16 +1590,70 @@ document.addEventListener('keydown',e=>{
 });
 
 
-/* ===== Nút chuyển ngôn ngữ phụ đề: EN → EN-VI → VI ===== */
-$('langBtn').textContent=LANG_LABEL[langMode];
+/* ===== Nút chuyển ngôn ngữ phụ đề: Ngôn ngữ 1 → cả hai → Ngôn ngữ 2 → OFF ===== */
+function updateLangUi(){
+  const b=$('langBtn');
+  b.textContent=langLabel(langMode);
+  b.classList.toggle('off',langMode==='OFF');
+  b.title='Chọn phụ đề hiển thị trong khung video (và khi xuất file .srt): '+langLabel('EN')+' (subtitle 1) → '+langLabel('EN-VI')+' (cả hai) → '+langLabel('VI')+' (subtitle 2) → OFF (ẩn phụ đề trong khung video)';
+}
+updateLangUi();
 $('langBtn').onclick=()=>{
-  langMode=langMode==='EN'?'EN-VI':langMode==='EN-VI'?'VI':'EN';
-  $('langBtn').textContent=LANG_LABEL[langMode];
+  langMode=langMode==='EN'?'EN-VI':langMode==='EN-VI'?'VI':langMode==='VI'?'OFF':'EN';
+  updateLangUi();
   try{localStorage.setItem(LANG_KEY,langMode)}catch(e){}
   subOverlay._sig=null;
   updateState();requestWaveDraw();
-  setStatus('Đang hiển thị '+(langMode==='EN'?'subtitle 1 (EN)':langMode==='VI'?'subtitle 2 (VI)':'cả hai (EN-VI)')+' trong khung video. File .srt khi xuất cũng theo lựa chọn này.');
+  setStatus(langMode==='OFF'
+    ?'Đã ẩn phụ đề trong khung video. Khi xuất .srt vẫn xuất đủ cả hai phần ('+langLabel('EN-VI')+').'
+    :'Đang hiển thị '+(langMode==='EN'?'subtitle 1 ('+langNames.a+')':langMode==='VI'?'subtitle 2 ('+langNames.b+')':'cả hai ('+langLabel('EN-VI')+')')+' trong khung video. File .srt khi xuất cũng theo lựa chọn này.');
 };
+
+/* Hộp cài đặt tên ngôn ngữ */
+(function(){
+  const box=$('langCfgBox'),i1=$('langName1'),i2=$('langName2'),prevEl=$('langPrev');
+  let prevFocus=null;
+  const clean=(x,def)=>(x||'').trim().slice(0,12)||def;
+  const preview=()=>{
+    const a=clean(i1.value,DEF_NAMES.a),b=clean(i2.value,DEF_NAMES.b);
+    prevEl.textContent=[a,a+'-'+b,b,'OFF'].join('  ›  ');
+  };
+  function close(){
+    if(box.hidden)return;
+    box.hidden=true;
+    document.removeEventListener('keydown',onKey,true);
+    if(prevFocus&&prevFocus.focus&&document.contains(prevFocus))prevFocus.focus();
+  }
+  function save(){
+    langNames={a:clean(i1.value,DEF_NAMES.a),b:clean(i2.value,DEF_NAMES.b)};
+    try{localStorage.setItem(NAMES_KEY,JSON.stringify(langNames))}catch(e){}
+    updateLangUi();
+    close();
+    setStatus('Đã lưu tên ngôn ngữ: Ngôn ngữ 1 = "'+langNames.a+'", Ngôn ngữ 2 = "'+langNames.b+'". Nút hiển thị: '+[langLabel('EN'),langLabel('EN-VI'),langLabel('VI'),'OFF'].join(' → ')+'.');
+  }
+  function onKey(e){
+    if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close()}
+    else if(e.key==='Enter'&&(e.target===i1||e.target===i2)){e.preventDefault();e.stopPropagation();save()}
+  }
+  $('langCfgBtn').onclick=()=>{
+    if(cfmClose)cfmClose(false);
+    hideYtTip();
+    prevFocus=document.activeElement;
+    i1.value=langNames.a;i2.value=langNames.b;preview();
+    box.hidden=false;
+    document.addEventListener('keydown',onKey,true);
+    i1.focus();i1.select();
+  };
+  i1.addEventListener('input',preview);i2.addEventListener('input',preview);
+  $('langSave').onclick=save;
+  $('langCancel').onclick=close;
+  $('langReset').onclick=()=>{i1.value=DEF_NAMES.a;i2.value=DEF_NAMES.b;preview();i1.focus()};
+  box.addEventListener('pointerdown',e=>{if(e.target===box)close()});
+})();
+
+/* ===== Ô nhập phụ đề tự co giãn theo nội dung và theo bề rộng danh sách ===== */
+let growRaf=0;
+window.addEventListener('resize',()=>{if(growRaf)return;growRaf=requestAnimationFrame(()=>{growRaf=0;autoGrowAll()})});
 
 /* ===== Kéo đường biên để đổi kích thước 2 phần ===== */
 (function initSplitter(){
